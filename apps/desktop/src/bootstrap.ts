@@ -96,8 +96,9 @@ async function wireWindow(): Promise<void> {
         return;
       }
     }
-    const dirty = Object.values(useDocs.getState().docs).filter((d) => d.dirty);
-    if (!getSetting("files.hotExit") && dirty.length > 0) {
+    // Large-file edits cannot be kept by hot exit, so they always prompt.
+    const dirty = Object.values(useDocs.getState().docs).filter((d) => d.dirty && (!getSetting("files.hotExit") || d.status === "viewer"));
+    if (dirty.length > 0) {
       const names = dirty.slice(0, 5).map(docTitle).join(", ") + (dirty.length > 5 ? "…" : "");
       const choice = await ask({
         title: "Unsaved changes",

@@ -43,6 +43,15 @@
     "allow-terminal-spawn",
     "allow-terminal-write",
     "allow-terminal-resize",
-    "allow-terminal-kill"
+    "allow-terminal-kill",
+    "allow-large-open",
+    "allow-large-read",
+    "allow-large-replace",
+    "allow-large-save",
+    "allow-large-search",
+    "allow-large-cancel",
+    "allow-large-close",
+    "allow-read-bytes",
+    "allow-inspect-file"
   ]
 }

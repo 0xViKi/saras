@@ -1,5 +1,6 @@
 import { adjacentBookmark, EDITOR_COMMANDS, EditorSelection, gotoLine, setBookmarksEffect, toggleBookmarkEffect } from "@saras/editor";
 import { serializeTheme } from "@saras/themes";
+import { ENCODING_LABELS } from "@saras/shared-types";
 import { getCurrentWebview } from "@tauri-apps/api/webview";
 import {
   activateTabAt,
@@ -10,6 +11,7 @@ import {
   closeGroup,
   closeOthers,
   closeSaved,
+  docTitle,
   cycleTab,
   focusAdjacentGroup,
   focusGroupAt,
@@ -19,6 +21,7 @@ import {
   newUntitled,
   openFile,
   reloadDoc,
+  reopenAs,
   reopenClosed,
   saveAll,
   saveDoc,
@@ -78,6 +81,32 @@ const multipleGroups = () => Object.keys(useDocs.getState().groups).length > 1;
  *  nothing. */
 function notAvailable(feature: string, phase: string) {
   return () => toast("info", `${feature} is not available yet`, `It is planned for ${phase}.`);
+}
+
+async function inspectActiveFile(): Promise<void> {
+  const doc = getDoc(active() ?? "");
+  if (!doc?.path) return;
+  try {
+    const r = await ipc.inspectFile(doc.path);
+    const endings = [r.lf && `${r.lf.toLocaleString()} LF`, r.crlf && `${r.crlf.toLocaleString()} CRLF`, r.cr && `${r.cr.toLocaleString()} CR`].filter(Boolean).join(", ") || "none";
+    await ask({
+      title: `Encoding of ${docTitle(doc)}`,
+      message: `Detected ${ENCODING_LABELS[r.encoding]}${r.bom ? ` with a ${r.bom} byte order mark` : ""}. ${r.validUtf8 ? "Every byte is valid UTF-8." : `Not valid UTF-8 (first invalid byte at offset ${r.firstInvalidUtf8?.toLocaleString()}).`}`,
+      detail: [
+        `Size: ${r.size.toLocaleString()} bytes`,
+        `Line endings: ${endings}`,
+        `Plain ASCII: ${r.nonAscii ? "no" : "yes"}`,
+        `NUL bytes: ${r.nulBytes.toLocaleString()}${r.binary ? " (looks binary)" : ""}`,
+        doc.status === "ready" ? `Open in the editor as ${ENCODING_LABELS[doc.encoding]}${doc.hasBom ? " with BOM" : ""}` : "",
+      ]
+        .filter(Boolean)
+        .join("\n"),
+      buttons: [{ value: "ok", label: "Close", variant: "primary" }],
+      cancelValue: "ok",
+    });
+  } catch (err) {
+    reportError("Could not inspect the file", err);
+  }
 }
 
 /** Commands that run a CodeMirror command on the focused editor. */
@@ -346,6 +375,27 @@ export function registerAppCommands(): () => void {
         const text = sel.empty ? v.state.doc.lineAt(sel.head).text : v.state.sliceDoc(sel.from, sel.to);
         if (text.trim()) void runInTerminal(text);
       },
+    },
+    {
+      id: "file.reopenInHex",
+      title: "Reopen in Hex Viewer",
+      category: "File",
+      enabled: () => !!(active() && getDoc(active()!)?.path && getDoc(active()!)?.viewer !== "hex"),
+      run: () => void reopenAs(active()!, "hex"),
+    },
+    {
+      id: "file.reopenAsText",
+      title: "Reopen in Text Editor",
+      category: "File",
+      enabled: () => getDoc(active() ?? "")?.viewer === "hex",
+      run: () => void reopenAs(active()!, null),
+    },
+    {
+      id: "file.inspectEncoding",
+      title: "Inspect File Encoding and Line Endings",
+      category: "File",
+      enabled: () => !!(active() && getDoc(active()!)?.path),
+      run: () => void inspectActiveFile(),
     },
     { id: "workbench.focusEditor", title: "Focus Active Editor", category: "View", run: () => activeView()?.focus(), enabled: () => !!activeView() },
     { id: "editor.formatDocument", title: "Format Document", category: "Edit", run: notAvailable("Formatting", "Phase 3") },

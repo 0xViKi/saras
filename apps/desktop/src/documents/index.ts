@@ -11,6 +11,7 @@ export {
   closeSaved,
   reopenClosed,
   reloadDoc,
+  reopenAs,
   reopenWithEncoding,
   setSaveEncoding,
   setLineEnding,

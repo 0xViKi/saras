@@ -174,6 +174,8 @@ export const SETTINGS = [
     ],
   },
   { key: "files.hotExit", category: "Files", title: "Keep unsaved changes on quit", description: "Quit without prompting and restore unsaved changes next time. When off, Saras asks to save first.", type: "boolean", default: true },
+  { key: "files.largeFileMode", category: "Files", title: "Large-file mode", description: "Open files above the editor size limit in large-file mode: lines are read from disk as you scroll, with search and line editing, but no syntax highlighting or language features. When off, such files are not opened.", type: "boolean", default: true },
+  { key: "files.editorSizeLimit", category: "Files", title: "Editor size limit", description: "Files larger than this open in large-file mode instead of the full editor. Raising it uses more memory per open file.", type: "number", min: 1, max: 128, step: 1, unit: "MB", default: 32 },
   { key: "files.restoreSession", category: "Files", title: "Restore previous session", description: "Reopen the last folder and tabs on startup.", type: "boolean", default: true },
   { key: "files.deleteToTrash", category: "Files", title: "Delete to trash", description: "Move deleted files to the system trash instead of deleting them permanently.", type: "boolean", default: true },
   { key: "files.confirmDelete", category: "Files", title: "Confirm delete", description: "Ask before deleting files and folders.", type: "boolean", default: true },

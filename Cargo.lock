@@ -2919,6 +2919,7 @@ dependencies = [
  "dunce",
  "saras-core",
  "saras-file-service",
+ "saras-large-file",
  "saras-persistence",
  "saras-search",
  "saras-terminal",
@@ -2942,12 +2943,28 @@ dependencies = [
  "chardetng",
  "dunce",
  "encoding_rs",
+ "memchr",
  "saras-core",
  "serde",
  "serde_json",
  "tempfile",
  "tracing",
  "trash",
+ "ts-rs",
+]
+
+[[package]]
+name = "saras-large-file"
+version = "0.1.0"
+dependencies = [
+ "encoding_rs",
+ "memchr",
+ "saras-core",
+ "saras-file-service",
+ "saras-search",
+ "serde",
+ "tempfile",
+ "tracing",
  "ts-rs",
 ]
 

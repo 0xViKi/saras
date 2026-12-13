@@ -3,6 +3,7 @@
  * the document's last known disk stamp, so a file changed by another
  * program is never overwritten without the user's explicit choice.
  */
+import { viewerHooks } from "./viewers";
 import type { ChangeSpec, Text } from "@saras/editor";
 import type { FileStamp, WriteRequest } from "@saras/shared-types";
 import { ipc } from "../ipc/client";
@@ -43,6 +44,7 @@ function saveTransforms(id: string): void {
 /** Save one document. Resolves to true if it was written. */
 export async function saveDoc(id: string, opts: SaveOptions = {}): Promise<boolean> {
   const doc = getDoc(id);
+  if (doc?.status === "viewer" && doc.viewer === "large" && !doc.saving) return (await viewerHooks.save?.(id, opts)) ?? false;
   if (!doc || doc.status !== "ready" || doc.saving) return false;
 
   let path = doc.path;

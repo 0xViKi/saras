@@ -12,6 +12,7 @@
 pub mod access;
 pub mod atomic;
 pub mod detect;
+pub mod inspect;
 pub mod ops;
 pub mod text;
 

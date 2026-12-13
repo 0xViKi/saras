@@ -5,6 +5,7 @@ import { useKeybindings } from "../state/keybindings";
 import { isOverlayOpen, useUi } from "../state/ui";
 import { useLayout } from "../state/layout";
 import { runCommand } from "./registry";
+import { viewerOwnsKey } from "../components/viewers/LargeFileView";
 
 let resolver: KeybindingResolver | null = null;
 let terminalResolver: KeybindingResolver | null = null;
@@ -108,6 +109,8 @@ export function installKeyboard(): () => void {
   const onKey = (e: KeyboardEvent) => {
     if (e.defaultPrevented || e.isComposing || suspended) return;
     if (isOverlayOpen()) return;
+    // The large-file and hex views handle their own editing keys.
+    if (document.activeElement?.closest(".big-view") && viewerOwnsKey(e)) return;
     const ctx = context();
     // Plain keys typed into text fields belong to the field.
     if (ctx.inputFocus && !e.ctrlKey && !e.metaKey && !e.altKey && !/^F\d+$/.test(e.key)) return;

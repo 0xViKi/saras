@@ -3,7 +3,11 @@ import type { FileStamp, LineEnding, TextEncoding } from "@saras/shared-types";
 import { basename } from "../lib/paths";
 import { groupIds, leaf, type LayoutNode } from "./layoutTree";
 
-export type DocStatus = "loading" | "ready" | "error";
+/** "viewer": shown by a native-backed viewer (large-file mode, hex) with
+ *  no text buffer. */
+export type DocStatus = "loading" | "ready" | "error" | "viewer";
+
+export type ViewerKind = "large" | "hex";
 
 /** Metadata for one open document. The text itself lives in the buffer
  *  registry (see `state/docRegistry.ts`), not here. */
@@ -34,6 +38,8 @@ export interface DocMeta {
   /** The file changed or vanished on disk while open with edits. */
   conflict: "modified" | "deleted" | null;
   saving: boolean;
+  /** Which viewer shows a document whose status is "viewer". */
+  viewer: ViewerKind | null;
 }
 
 export interface ClosedDoc {

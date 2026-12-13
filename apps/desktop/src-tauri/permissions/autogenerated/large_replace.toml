@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-large-replace"
+description = "Enables the large_replace command without any pre-configured scope."
+commands.allow = ["large_replace"]
+
+[[permission]]
+identifier = "deny-large-replace"
+description = "Denies the large_replace command without any pre-configured scope."
+commands.deny = ["large_replace"]

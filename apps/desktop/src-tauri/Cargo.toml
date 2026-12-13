@@ -23,6 +23,7 @@ saras-persistence.workspace = true
 saras-workspace.workspace = true
 saras-search.workspace = true
 saras-terminal.workspace = true
+saras-large-file.workspace = true
 serde.workspace = true
 serde_json.workspace = true
 ts-rs.workspace = true

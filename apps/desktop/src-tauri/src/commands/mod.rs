@@ -3,6 +3,7 @@
 //! database work on the blocking thread pool so the main thread stays free.
 
 pub mod files;
+pub mod large;
 pub mod search;
 pub mod store;
 pub mod terminal;

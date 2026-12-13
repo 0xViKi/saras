@@ -1,3 +1,4 @@
+use crate::commands::large::LargeSession;
 use saras_core::{CoreError, CoreResult, ErrorKind};
 use saras_file_service::AccessRegistry;
 use saras_persistence::{RecentKind, Store};
@@ -24,6 +25,7 @@ pub struct AppState {
     /// The running workspace search: its id and cancel flag.
     search: Mutex<Option<(u32, Arc<AtomicBool>)>>,
     pub terminals: TerminalManager,
+    large: Mutex<(u32, HashMap<u32, Arc<LargeSession>>)>,
 }
 
 impl AppState {
@@ -38,6 +40,7 @@ impl AppState {
             watchers: Mutex::new(HashMap::new()),
             search: Mutex::new(None),
             terminals: TerminalManager::new(),
+            large: Mutex::new((0, HashMap::new())),
         }
     }
 
@@ -142,6 +145,22 @@ impl AppState {
                 }
             }
         }
+    }
+
+    pub fn add_large_session(&self, session: Arc<LargeSession>) -> u32 {
+        let mut guard = self.large.lock().unwrap_or_else(|e| e.into_inner());
+        guard.0 += 1;
+        let id = guard.0;
+        guard.1.insert(id, session);
+        id
+    }
+
+    pub fn large_session(&self, id: u32) -> Option<Arc<LargeSession>> {
+        self.large.lock().ok()?.1.get(&id).cloned()
+    }
+
+    pub fn remove_large_session(&self, id: u32) -> Option<Arc<LargeSession>> {
+        self.large.lock().ok()?.1.remove(&id)
     }
 
     pub fn is_watching(&self, root: &Path) -> bool {

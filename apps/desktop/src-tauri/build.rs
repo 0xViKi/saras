@@ -31,6 +31,15 @@ const COMMANDS: &[&str] = &[
     "terminal_write",
     "terminal_resize",
     "terminal_kill",
+    "large_open",
+    "large_read",
+    "large_replace",
+    "large_save",
+    "large_search",
+    "large_cancel",
+    "large_close",
+    "read_bytes",
+    "inspect_file",
 ];
 
 fn main() {

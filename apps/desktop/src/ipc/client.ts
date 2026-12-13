@@ -8,6 +8,16 @@ import type {
   Bootstrap,
   DirEntry,
   FileIndex,
+  FileInspection,
+  IndexProgress,
+  LargeFileInfo,
+  LargeOpened,
+  LargeSearchBatch,
+  LargeSearchQuery,
+  LargeSearchSummary,
+  LineEditOutcome,
+  LinesChunk,
+  SaveProgress,
   FileStamp,
   RecentKind,
   RecentPath,
@@ -88,7 +98,32 @@ export const ipc = {
   openFileDialog: () => call<string[]>("open_file_dialog"),
   saveAsDialog: (suggestedName?: string, directory?: string) =>
     call<string | null>("save_as_dialog", { suggestedName, directory }),
-  readTextFile: (path: string, encoding?: TextEncoding) => call<TextDocument>("read_text_file", { path, encoding }),
+  readTextFile: (path: string, encoding?: TextEncoding, maxBytes?: number) =>
+    call<TextDocument>("read_text_file", { path, encoding, maxBytes }),
+
+  // Large files and bytes
+  largeOpen: (path: string, onProgress: (p: IndexProgress) => void) => {
+    const channel = new Channel<IndexProgress>();
+    channel.onmessage = onProgress;
+    return call<LargeOpened>("large_open", { path, onProgress: channel });
+  },
+  largeRead: (id: number, start: number, count: number) => call<LinesChunk>("large_read", { id, start, count }),
+  largeReplace: (id: number, start: number, deleteCount: number, lines: string[]) =>
+    call<LineEditOutcome>("large_replace", { id, start, deleteCount, lines }),
+  largeSave: (id: number, target: string | null, onProgress: (p: SaveProgress) => void) => {
+    const channel = new Channel<SaveProgress>();
+    channel.onmessage = onProgress;
+    return call<LargeFileInfo>("large_save", { id, target, onProgress: channel });
+  },
+  largeSearch: (id: number, query: LargeSearchQuery, onBatch: (b: LargeSearchBatch) => void) => {
+    const channel = new Channel<LargeSearchBatch>();
+    channel.onmessage = onBatch;
+    return call<LargeSearchSummary>("large_search", { id, query, onEvent: channel });
+  },
+  largeCancel: (id: number) => call<void>("large_cancel", { id }),
+  largeClose: (id: number) => call<void>("large_close", { id }),
+  readBytes: (path: string, offset: number, length: number) => call<ArrayBuffer>("read_bytes", { path, offset, length }),
+  inspectFile: (path: string) => call<FileInspection>("inspect_file", { path }),
   writeTextFile: (path: string, request: WriteRequest) => call<FileStamp>("write_text_file", { path, request }),
   statFile: (path: string) => call<FileStamp | null>("stat_file", { path }),
 

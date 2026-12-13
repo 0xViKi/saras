@@ -65,6 +65,15 @@ pub fn run() {
             commands::terminal::terminal_write,
             commands::terminal::terminal_resize,
             commands::terminal::terminal_kill,
+            commands::large::large_open,
+            commands::large::large_read,
+            commands::large::large_replace,
+            commands::large::large_save,
+            commands::large::large_search,
+            commands::large::large_cancel,
+            commands::large::large_close,
+            commands::large::read_bytes,
+            commands::large::inspect_file,
         ])
         .build(tauri::generate_context!())
         .expect("error while building Saras")
