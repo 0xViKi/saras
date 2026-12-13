@@ -26,6 +26,11 @@ const COMMANDS: &[&str] = &[
     "remove_recent",
     "put_recovery",
     "delete_recovery",
+    "list_shells",
+    "terminal_spawn",
+    "terminal_write",
+    "terminal_resize",
+    "terminal_kill",
 ];
 
 fn main() {

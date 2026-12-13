@@ -18,6 +18,10 @@ import type {
   SearchOverride,
   SearchQuery,
   SearchSummary,
+  ShellProfile,
+  TerminalEvent,
+  TerminalInfo,
+  TerminalSpawn,
   TextDocument,
   TextEncoding,
   WorkspaceInfo,
@@ -68,6 +72,17 @@ export const ipc = {
   cancelSearch: (searchId: number) => call<void>("cancel_search", { searchId }),
   replaceInFiles: (query: SearchQuery, files: ReplaceFile[]) =>
     call<ReplaceResult[]>("replace_in_files", { query, files }),
+
+  // Terminal
+  listShells: () => call<ShellProfile[]>("list_shells"),
+  terminalSpawn: (request: TerminalSpawn, onEvent: (e: TerminalEvent) => void) => {
+    const channel = new Channel<TerminalEvent>();
+    channel.onmessage = onEvent;
+    return call<TerminalInfo>("terminal_spawn", { request, onEvent: channel });
+  },
+  terminalWrite: (id: number, data: string) => call<void>("terminal_write", { id, data }),
+  terminalResize: (id: number, cols: number, rows: number) => call<void>("terminal_resize", { id, cols, rows }),
+  terminalKill: (id: number) => call<void>("terminal_kill", { id }),
 
   // Files
   openFileDialog: () => call<string[]>("open_file_dialog"),

@@ -5,6 +5,7 @@
 pub mod files;
 pub mod search;
 pub mod store;
+pub mod terminal;
 pub mod workspace;
 
 use crate::error::CmdResult;

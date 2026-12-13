@@ -7,6 +7,25 @@ import { useLayout } from "../state/layout";
 import { runCommand } from "./registry";
 
 let resolver: KeybindingResolver | null = null;
+let terminalResolver: KeybindingResolver | null = null;
+
+/**
+ * While a terminal has focus, keys belong to the shell (Ctrl+W, Ctrl+K,
+ * Ctrl+P... all mean something there). Only these commands keep their
+ * shortcuts.
+ */
+const TERMINAL_COMMANDS = new Set([
+  "workbench.commandPalette",
+  "workbench.toggleTerminal",
+  "workbench.newTerminal",
+  "workbench.togglePanel",
+  "workbench.toggleMaximizedPanel",
+  "workbench.focusEditor",
+]);
+
+export function allowedInTerminal(command: string): boolean {
+  return command.startsWith("terminal.") || TERMINAL_COMMANDS.has(command);
+}
 
 /** The active profile's default bindings. */
 export function defaultBindings(): Keybinding[] {
@@ -15,14 +34,27 @@ export function defaultBindings(): Keybinding[] {
   });
 }
 
+function allBindings(): Keybinding[] {
+  return [...defaultBindings(), ...useKeybindings.getState().user];
+}
+
 function getResolver(): KeybindingResolver {
-  resolver ??= new KeybindingResolver([...defaultBindings(), ...useKeybindings.getState().user], platform());
+  resolver ??= new KeybindingResolver(allBindings(), platform());
   return resolver;
+}
+
+function getTerminalResolver(): KeybindingResolver {
+  terminalResolver ??= new KeybindingResolver(
+    allBindings().filter((b) => b.command.startsWith("-") || allowedInTerminal(b.command)),
+    platform(),
+  );
+  return terminalResolver;
 }
 
 /** Rebuild the resolver after the profile or user bindings changed. */
 function invalidate(): void {
   resolver = null;
+  terminalResolver = null;
   useUi.setState({ chord: null });
 }
 
@@ -60,7 +92,9 @@ function context(): Record<string, boolean> {
     editorFocus: !!active?.closest(".cm-content"),
     findWidgetFocus: !!active?.closest(".cm-saras-find"),
     searchFocus: !!active?.closest("[data-focus-zone='search']"),
-    inputFocus: active instanceof HTMLInputElement || active instanceof HTMLTextAreaElement,
+    terminalFocus: !!active?.closest(".terminal-pane"),
+    // xterm.js takes input through a hidden textarea; that is not a text field.
+    inputFocus: (active instanceof HTMLInputElement || active instanceof HTMLTextAreaElement) && !active.closest(".terminal-pane"),
     zenMode: useLayout.getState().zen,
   };
 }
@@ -77,7 +111,7 @@ export function installKeyboard(): () => void {
     const ctx = context();
     // Plain keys typed into text fields belong to the field.
     if (ctx.inputFocus && !e.ctrlKey && !e.metaKey && !e.altKey && !/^F\d+$/.test(e.key)) return;
-    const r = getResolver();
+    const r = ctx.terminalFocus ? getTerminalResolver() : getResolver();
     const result = r.handle(e, ctx);
     if (result.kind === "none") {
       if (useUi.getState().chord) useUi.setState({ chord: null });

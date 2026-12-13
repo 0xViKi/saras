@@ -37,5 +37,6 @@ export function useThemeSync(): void {
     root.setProperty("--editor-font-size", `${settings["editor.fontSize"]}px`);
     root.setProperty("--editor-line-height", String(settings["editor.lineHeight"]));
     root.setProperty("--editor-ligatures", settings["editor.fontLigatures"] ? "normal" : "none");
+    window.dispatchEvent(new Event("saras:theme-applied"));
   }, [settings, systemDark]);
 }

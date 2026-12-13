@@ -1,6 +1,7 @@
 use saras_core::{CoreError, CoreResult, ErrorKind};
 use saras_file_service::AccessRegistry;
 use saras_persistence::{RecentKind, Store};
+use saras_terminal::TerminalManager;
 use saras_workspace::WorkspaceWatcher;
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
@@ -22,6 +23,7 @@ pub struct AppState {
     watchers: Mutex<HashMap<PathBuf, WorkspaceWatcher>>,
     /// The running workspace search: its id and cancel flag.
     search: Mutex<Option<(u32, Arc<AtomicBool>)>>,
+    pub terminals: TerminalManager,
 }
 
 impl AppState {
@@ -35,6 +37,7 @@ impl AppState {
             store: Arc::new(store),
             watchers: Mutex::new(HashMap::new()),
             search: Mutex::new(None),
+            terminals: TerminalManager::new(),
         }
     }
 

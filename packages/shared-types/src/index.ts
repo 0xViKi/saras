@@ -52,3 +52,8 @@ export const LINE_ENDING_LABELS: Record<LineEnding, string> = {
   crlf: "CRLF",
   cr: "CR",
 };
+export type { ShellProfile } from "./generated/ShellProfile";
+export type { TerminalEvent } from "./generated/TerminalEvent";
+export type { TerminalExit } from "./generated/TerminalExit";
+export type { TerminalInfo } from "./generated/TerminalInfo";
+export type { TerminalSpawn } from "./generated/TerminalSpawn";

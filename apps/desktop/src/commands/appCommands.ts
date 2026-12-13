@@ -29,7 +29,20 @@ import {
 import { ipc, isNativeShell } from "../ipc/client";
 import { registry } from "../state/docRegistry";
 import { parseKeybindings, setUserBindings, useKeybindings } from "../state/keybindings";
-import { clampZoom, showSidebar, toggleSidebar, toggleZen, useLayout } from "../state/layout";
+import { clampZoom, showSidebar, togglePanel, togglePanelMaximized, toggleSidebar, toggleZen, useLayout } from "../state/layout";
+import {
+  clearTerminal,
+  copyTerminalSelection,
+  cycleTerminal,
+  killActiveTerminal,
+  newTerminal,
+  pasteIntoTerminal,
+  runInTerminal,
+  selectAllInTerminal,
+  toggleTerminal,
+  useTerminals,
+} from "../state/terminal";
+import { dirname } from "../lib/paths";
 import {
   cancelSearch,
   clearResults,
@@ -58,6 +71,7 @@ const active = () => useDocs.getState().activeId;
 const hasActive = () => active() !== null;
 const hasFolder = () => useWorkspace.getState().root !== null;
 const activeView = () => (hasActive() ? registry.activeView() : null);
+const hasTerminal = () => useTerminals.getState().tabs.length > 0;
 const multipleGroups = () => Object.keys(useDocs.getState().groups).length > 1;
 
 /** A planned feature that is not built yet says so instead of doing
@@ -295,7 +309,45 @@ export function registerAppCommands(): () => void {
     { id: "workbench.showOutline", title: "Show Outline", category: "View", run: () => showSidebar("outline") },
     { id: "workbench.toggleZenMode", title: "Toggle Zen Mode", category: "View", run: toggleZen },
     { id: "workbench.exitZenMode", title: "Exit Zen Mode", category: "View", palette: false, run: () => useLayout.setState({ zen: false }), enabled: () => useLayout.getState().zen },
-    { id: "workbench.toggleTerminal", title: "Toggle Terminal", category: "View", run: notAvailable("The integrated terminal", "Phase 3") },
+    { id: "workbench.toggleTerminal", title: "Toggle Terminal", category: "View", run: () => void toggleTerminal() },
+    { id: "workbench.togglePanel", title: "Toggle Panel", category: "View", run: togglePanel },
+    { id: "workbench.toggleMaximizedPanel", title: "Toggle Maximized Panel", category: "View", run: togglePanelMaximized },
+    { id: "workbench.newTerminal", title: "Terminal: New Terminal", category: "Terminal", run: () => void newTerminal() },
+    {
+      id: "terminal.newWithShell",
+      title: "Terminal: New Terminal with Shell…",
+      category: "Terminal",
+      run: () => openOverlay("shells"),
+    },
+    {
+      id: "terminal.newInFileFolder",
+      title: "Terminal: New Terminal in Folder of Active File",
+      category: "Terminal",
+      enabled: () => !!(active() && getDoc(active()!)?.path),
+      run: () => void newTerminal({ cwd: dirname(getDoc(active()!)!.path!) }),
+    },
+    { id: "terminal.split", title: "Terminal: Split Terminal", category: "Terminal", run: () => void newTerminal({ split: true }) },
+    { id: "terminal.kill", title: "Terminal: Kill the Active Terminal", category: "Terminal", run: killActiveTerminal, enabled: hasTerminal },
+    { id: "terminal.clear", title: "Terminal: Clear", category: "Terminal", run: clearTerminal, enabled: hasTerminal },
+    { id: "terminal.copy", title: "Terminal: Copy Selection", category: "Terminal", run: () => void copyTerminalSelection(), enabled: hasTerminal },
+    { id: "terminal.paste", title: "Terminal: Paste", category: "Terminal", run: () => void pasteIntoTerminal(), enabled: hasTerminal },
+    { id: "terminal.selectAll", title: "Terminal: Select All", category: "Terminal", run: selectAllInTerminal, enabled: hasTerminal },
+    { id: "terminal.focusNext", title: "Terminal: Focus Next Terminal", category: "Terminal", run: () => cycleTerminal(1), enabled: hasTerminal },
+    { id: "terminal.focusPrevious", title: "Terminal: Focus Previous Terminal", category: "Terminal", run: () => cycleTerminal(-1), enabled: hasTerminal },
+    {
+      id: "terminal.runSelectedText",
+      title: "Terminal: Run Selected Text in Active Terminal",
+      category: "Terminal",
+      enabled: () => !!activeView(),
+      run: () => {
+        const v = activeView();
+        if (!v) return;
+        const sel = v.state.selection.main;
+        const text = sel.empty ? v.state.doc.lineAt(sel.head).text : v.state.sliceDoc(sel.from, sel.to);
+        if (text.trim()) void runInTerminal(text);
+      },
+    },
+    { id: "workbench.focusEditor", title: "Focus Active Editor", category: "View", run: () => activeView()?.focus(), enabled: () => !!activeView() },
     { id: "editor.formatDocument", title: "Format Document", category: "Edit", run: notAvailable("Formatting", "Phase 3") },
 
     // Files

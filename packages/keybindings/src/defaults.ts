@@ -23,6 +23,15 @@ export const VSCODE_BINDINGS: readonly Keybinding[] = [
   { key: "mod+k z", command: "workbench.toggleZenMode" },
   { key: "escape", command: "workbench.exitZenMode", when: "zenMode && !editorFocus" },
   { key: "mod+`", command: "workbench.toggleTerminal" },
+  { key: "mod+shift+`", command: "workbench.newTerminal" },
+  { key: "mod+j", command: "workbench.togglePanel" },
+  { key: "mod+shift+c", command: "terminal.copy", when: "terminalFocus" },
+  { key: "mod+shift+v", command: "terminal.paste", when: "terminalFocus" },
+  { key: "mod+shift+a", command: "terminal.selectAll", when: "terminalFocus" },
+  { key: "mod+shift+5", command: "terminal.split", when: "terminalFocus" },
+  { key: "mod+pagedown", command: "terminal.focusNext", when: "terminalFocus" },
+  { key: "mod+pageup", command: "terminal.focusPrevious", when: "terminalFocus" },
+  { key: "mod+shift+k", command: "terminal.clear", when: "terminalFocus" },
 
   // Files
   { key: "mod+n", command: "file.new" },

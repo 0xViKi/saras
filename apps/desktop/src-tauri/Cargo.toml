@@ -22,6 +22,7 @@ saras-file-service.workspace = true
 saras-persistence.workspace = true
 saras-workspace.workspace = true
 saras-search.workspace = true
+saras-terminal.workspace = true
 serde.workspace = true
 serde_json.workspace = true
 ts-rs.workspace = true
@@ -29,6 +30,7 @@ tracing.workspace = true
 tracing-subscriber = { version = "0.3", features = ["env-filter"] }
 tauri = { version = "2.13", features = [] }
 tauri-plugin-dialog = "2.9"
+tauri-plugin-clipboard-manager = "2"
 
 [dev-dependencies]
 tempfile.workspace = true

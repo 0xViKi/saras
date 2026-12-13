@@ -10,8 +10,10 @@ import {
   Search,
   Trash2,
   X,
+  SquareTerminal,
 } from "lucide-react";
 import { useCallback, useMemo, useRef, useState } from "react";
+import { newTerminal } from "../../state/terminal";
 import { Button, ContextMenu, EmptyState, IconButton, TextInput, VirtualList, type MenuItem, type VirtualListHandle } from "@saras/ui";
 import type { DirEntry } from "@saras/shared-types";
 import { openFile, useDocs, openToSide } from "../../documents";
@@ -205,6 +207,12 @@ function FolderTree({ root }: { root: string }) {
         { kind: "separator" },
         { id: "copyPath", label: "Copy Path", icon: <Copy size={14} />, onSelect: () => void copy(entry.path) },
         { id: "copyRel", label: "Copy Relative Path", onSelect: () => void copy(relative(root, entry.path) ?? entry.path) },
+      );
+    }
+    if (dir) {
+      items.push(
+        { kind: "separator" },
+        { id: "openInTerminal", label: "Open in Integrated Terminal", icon: <SquareTerminal size={14} />, onSelect: () => void newTerminal({ cwd: dir }) },
       );
     }
     return items;

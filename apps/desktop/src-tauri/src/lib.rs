@@ -15,6 +15,7 @@ pub fn run() {
     init_logging();
     tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
+        .plugin(tauri_plugin_clipboard_manager::init())
         .setup(|app| {
             let data_dir = app.path().app_data_dir()?;
             let state = AppState::open(&data_dir.join("saras.db"))?;
@@ -59,9 +60,20 @@ pub fn run() {
             commands::store::remove_recent,
             commands::store::put_recovery,
             commands::store::delete_recovery,
+            commands::terminal::list_shells,
+            commands::terminal::terminal_spawn,
+            commands::terminal::terminal_write,
+            commands::terminal::terminal_resize,
+            commands::terminal::terminal_kill,
         ])
-        .run(tauri::generate_context!())
-        .expect("error while running Saras");
+        .build(tauri::generate_context!())
+        .expect("error while building Saras")
+        .run(|app, event| {
+            if let tauri::RunEvent::Exit = event {
+                // Shells must not outlive the window that started them.
+                app.state::<AppState>().terminals.kill_all();
+            }
+        });
 }
 
 fn init_logging() {

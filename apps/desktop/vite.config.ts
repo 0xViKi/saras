@@ -1,12 +1,34 @@
 import react from "@vitejs/plugin-react";
-import { defineConfig } from "vite";
+import { defineConfig, type Plugin } from "vite";
+
+/**
+ * The app runs with `freezePrototype` (see docs/SECURITY.md), which makes
+ * `obj.toString = fn` throw on any plain object because the inherited
+ * property is read-only. xterm.js assigns `toString` on one namespace
+ * object; define that property instead so the hardening can stay on.
+ */
+function frozenPrototypeCompat(): Plugin {
+  return {
+    name: "saras-frozen-prototype-compat",
+    transform(code, id) {
+      if (!id.includes("@xterm/xterm/lib/xterm.mjs")) return null;
+      const out = code.replace(
+        /\b([A-Za-z_$][\w$]*)\.toString=([A-Za-z_$][\w$]*);/g,
+        "Object.defineProperty($1,\"toString\",{value:$2,writable:true,configurable:true});",
+      );
+      return out === code ? null : { code: out, map: null };
+    },
+  };
+}
 
 const host = process.env.TAURI_DEV_HOST;
 
 // https://v2.tauri.app/start/frontend/vite/
 export default defineConfig({
-  plugins: [react()],
+  plugins: [react(), frozenPrototypeCompat()],
   clearScreen: false,
+  // Served as-is in development so the transform above also applies there.
+  optimizeDeps: { exclude: ["@xterm/xterm"] },
   server: {
     port: 1420,
     strictPort: true,

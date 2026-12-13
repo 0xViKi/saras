@@ -4,7 +4,11 @@ export const SIDEBAR_DEFAULT = 264;
 export const SIDEBAR_MIN = 170;
 export const SIDEBAR_MAX = 640;
 
+export const PANEL_DEFAULT = 260;
+export const PANEL_MIN = 100;
+
 export type SidebarView = "explorer" | "search" | "outline";
+export type PanelView = "terminal";
 
 export interface LayoutState {
   sidebarVisible: boolean;
@@ -12,6 +16,10 @@ export interface LayoutState {
   sidebarView: SidebarView;
   zen: boolean;
   zoom: number;
+  panelVisible: boolean;
+  panelHeight: number;
+  panelView: PanelView;
+  panelMaximized: boolean;
 }
 
 export const DEFAULT_LAYOUT: LayoutState = {
@@ -20,6 +28,10 @@ export const DEFAULT_LAYOUT: LayoutState = {
   sidebarView: "explorer",
   zen: false,
   zoom: 1,
+  panelVisible: false,
+  panelHeight: PANEL_DEFAULT,
+  panelView: "terminal",
+  panelMaximized: false,
 };
 
 export const useLayout = create<LayoutState>(() => DEFAULT_LAYOUT);
@@ -32,6 +44,7 @@ export function restoreLayout(raw: unknown): void {
     sidebarWidth:
       typeof r.sidebarWidth === "number" ? Math.min(SIDEBAR_MAX, Math.max(SIDEBAR_MIN, r.sidebarWidth)) : SIDEBAR_DEFAULT,
     zoom: typeof r.zoom === "number" ? clampZoom(r.zoom) : 1,
+    panelHeight: typeof r.panelHeight === "number" ? Math.max(PANEL_MIN, Math.min(2000, r.panelHeight)) : PANEL_DEFAULT,
     zen: false,
   });
 }
@@ -50,4 +63,12 @@ export function showSidebar(view: SidebarView): void {
 
 export function toggleZen(): void {
   useLayout.setState((s) => ({ zen: !s.zen }));
+}
+
+export function togglePanel(): void {
+  useLayout.setState((s) => ({ panelVisible: !s.panelVisible, zen: false }));
+}
+
+export function togglePanelMaximized(): void {
+  useLayout.setState((s) => ({ panelMaximized: !s.panelMaximized, panelVisible: true }));
 }

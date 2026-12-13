@@ -12,7 +12,8 @@ export type Overlay =
   | "encoding"
   | "recentFolders"
   | "symbols"
-  | "bookmarks";
+  | "bookmarks"
+  | "shells";
 
 export interface DialogButton<V extends string> {
   value: V;

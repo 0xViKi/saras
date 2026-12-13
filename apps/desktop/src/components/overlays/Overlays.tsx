@@ -13,6 +13,7 @@ import { basename, dirname, join } from "../../lib/paths";
 import { closeOverlay, dismissToast, reportError, useUi } from "../../state/ui";
 import { openRecentFolder, useWorkspace } from "../../state/workspace";
 import { useSetting } from "../../settings/store";
+import { loadShells, newTerminal, useTerminals } from "../../state/terminal";
 import { SettingsPanel } from "../settings/SettingsPanel";
 import { KeybindingsPanel } from "../settings/KeybindingsPanel";
 import { SymbolIcon } from "../outline/SymbolIcon";
@@ -29,6 +30,7 @@ export function Overlays() {
       <RecentFolderPicker open={overlay === "recentFolders"} />
       <SymbolPicker open={overlay === "symbols"} />
       <BookmarkPicker open={overlay === "bookmarks"} />
+      <ShellPicker open={overlay === "shells"} />
       <SettingsPanel open={overlay === "settings"} onClose={closeOverlay} />
       <KeybindingsPanel open={overlay === "keybindings"} onClose={closeOverlay} />
       <DialogHost />
@@ -189,6 +191,35 @@ function BookmarkPicker({ open }: { open: boolean }) {
       placeholder="Go to bookmark"
       onPick={(i) => revealInEditor(i.pos)}
       emptyText={items.length === 0 ? "No bookmarks in this file. Toggle one with Ctrl+Alt+K." : "No matching bookmarks"}
+    />
+  );
+}
+
+function ShellPicker({ open }: { open: boolean }) {
+  const shells = useTerminals((s) => s.shells);
+  const [error, setError] = useState<string | null>(null);
+  useEffect(() => {
+    if (open) loadShells().catch((e) => setError(e instanceof Error ? e.message : String(e)));
+  }, [open]);
+  const items = useMemo<PickerItem[]>(
+    () =>
+      (shells ?? []).map((s) => ({
+        id: s.id,
+        label: s.name,
+        detail: [s.path, ...s.args].join(" "),
+        hint: s.isDefault ? "default" : undefined,
+        icon: <Terminal size={14} />,
+      })),
+    [shells],
+  );
+  return (
+    <Picker
+      open={open}
+      onClose={closeOverlay}
+      items={items}
+      placeholder="Select a shell for the new terminal"
+      onPick={(i) => void newTerminal({ shell: i.id })}
+      emptyText={error ?? (shells === null ? "Looking for shells…" : "No shells were found on this computer")}
     />
   );
 }

@@ -2,6 +2,7 @@
  * Application start-up and window lifecycle wiring. Kept out of React so
  * the order of steps is explicit.
  */
+import { runningTerminalCount } from "./state/terminal";
 import { getCurrentWebview } from "@tauri-apps/api/webview";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { installKeyboard } from "./commands/keyboard";
@@ -79,6 +80,22 @@ async function wireWindow(): Promise<void> {
   });
 
   await win.onCloseRequested(async (event) => {
+    const terminals = runningTerminalCount();
+    if (terminals > 0 && getSetting("terminal.confirmOnExit")) {
+      const choice = await ask({
+        title: "Running terminals",
+        message: `${terminals} terminal${terminals > 1 ? "s are" : " is"} still running. Quitting stops ${terminals > 1 ? "them" : "it"} and any programs running in ${terminals > 1 ? "them" : "it"}.`,
+        buttons: [
+          { value: "quit", label: "Quit", variant: "danger" },
+          { value: "cancel", label: "Cancel", variant: "ghost" },
+        ],
+        cancelValue: "cancel",
+      });
+      if (choice === "cancel") {
+        event.preventDefault();
+        return;
+      }
+    }
     const dirty = Object.values(useDocs.getState().docs).filter((d) => d.dirty);
     if (!getSetting("files.hotExit") && dirty.length > 0) {
       const names = dirty.slice(0, 5).map(docTitle).join(", ") + (dirty.length > 5 ? "…" : "");
@@ -107,7 +124,7 @@ async function wireWindow(): Promise<void> {
         await Promise.all(dirty.map((d) => ipc.deleteRecovery(d.id).catch(() => {})));
         await saveSessionNow();
         flushSettings();
-    flushKeybindings();
+        flushKeybindings();
         return;
       }
     }
