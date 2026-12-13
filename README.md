@@ -5,7 +5,7 @@ into a full workbench (terminal, language servers, Git, diagrams, AI
 assistance and collaboration). It is built with Rust, Tauri 2, React,
 TypeScript and CodeMirror 6.
 
-> **Status:** Phase 2 (the editor) is complete. See
+> **Status:** Phase 3 (performance and developer tools) is complete. See
 > [docs/ROADMAP.md](docs/ROADMAP.md) for what exists today and what comes next.
 > Linux is built and tested. Windows has not been tested yet.
 
@@ -48,6 +48,34 @@ TypeScript and CodeMirror 6.
 - Five built-in themes (dark and light), with automatic switching that
   follows the OS colour scheme.
 - A searchable settings panel with import, export and reset.
+- Large files: anything over the editor limit (32 MiB by default) opens in
+  large-file mode, which reads lines from disk as you scroll, with go to
+  line, search and line editing. A hex viewer with a data inspector, and
+  an encoding inspector.
+- Integrated terminal in a bottom panel: your shells (Bash, Zsh, Fish,
+  PowerShell, cmd, Git Bash, WSL...), tabs and split panes, a custom shell
+  path, copy and paste.
+- Git through your installed `git`: Source Control view (stage, unstage,
+  discard, commit, amend), branches, fetch/pull/push, history, a side by
+  side or inline diff viewer, gutter change markers, and explorer and tab
+  decorations. Repositories whose config would run programs must be
+  trusted first.
+- Language servers (TypeScript/JavaScript, Python, Rust, Go, C/C++, C#,
+  Java and more, or your own definition): diagnostics and a Problems panel,
+  completion, hover, parameter hints, go to definition/references/
+  implementations, rename across files, workspace symbols and
+  server formatting. Servers start only when you ask, unless auto start
+  is on.
+- Formatting with Prettier (format document, selection, on save, whole
+  folder, with an optional preview) and minification of JavaScript, CSS,
+  HTML and JSON.
+- Developer tools in tabs: encode/decode (Base64, URL, hex, HTML, JSON,
+  ROT13), hashing of text or files (MD5 and SHA-1 marked insecure; file
+  hashing is streamed natively) with hash comparison, JSON viewer,
+  regex tester with a hard time limit, colour picker with contrast,
+  UUID generator, timestamp converter and a snippet manager. A sanitised
+  Markdown preview, and file comparison (with the saved file, with another
+  file, or two files).
 
 ## Quick start
 
@@ -72,6 +100,11 @@ crates/file-service/     Access control, encoding, atomic writes, file ops
 crates/persistence/      SQLite store: settings, recents, session, recovery
 crates/workspace/        Filesystem watcher and file index
 crates/search/           Workspace text search and replace
+crates/large-file/       Line index, paging, edits and saves for huge files
+crates/terminal/         Shell discovery and PTY sessions
+crates/git/              Git through the git CLI
+crates/lsp/              Language-server processes and message framing
+crates/tools/            Streaming file hashing
 packages/editor/         CodeMirror 6 setup, languages and editor theme
 packages/keybindings/    Keybinding parser and resolver (chords, when clauses)
 packages/themes/         Theme model, presets, validation and contrast checks

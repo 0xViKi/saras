@@ -49,6 +49,45 @@ const browser = await harness.launch();
 await browser.execute(() => performance.getEntriesByName("saras:ready")[0].startTime);
 ```
 
+### Large-file mode (Phase 3)
+
+Release build, measured with `cargo run --release -p saras-large-file
+--example large_bench -- <file> [pattern]` on a generated 1 GiB log
+(12,088,700 lines; `--make <file> 1024` creates it), warm file cache.
+
+| Operation | Result |
+|---|---|
+| Open and read the first 60 lines | 0.5 ms |
+| Full line index (in the background; the file is usable before it ends) | 266 ms |
+| Read 60 lines in the middle / at the end | 0.28 ms / 0.03 ms |
+| Search, no matches | 1.7 s |
+| Search, 1,213 matches | 2.0 s |
+
+The editor's own limit stays at 32 MiB by default; bigger files open in
+this mode (setting `files.largeFileMode`).
+
+### File hashing (Phase 3)
+
+Release build, `cargo run --release -p saras-tools --example hash_bench
+-- <file> [algorithm...]`, same 1 GiB file, warm cache, 1 MB chunks. The
+CPU has SHA extensions, which is why SHA-1 and SHA-256 beat MD5.
+
+| Algorithms | Throughput |
+|---|---|
+| MD5 | 420 MB/s |
+| SHA-1 | 1,170 MB/s |
+| SHA-256 | 1,104 MB/s |
+| SHA-512 | 441 MB/s |
+| MD5 + SHA-256 in one pass | 313 MB/s |
+
+### Formatting (Phase 3)
+
+Debug app in the real webview: Format Document on a generated 228 KB,
+2,500-line JavaScript file took 1.08 s from the command to the edit
+being applied, including starting the worker and loading Prettier for
+the first time. Later runs were not measured reliably and are not
+reported.
+
 ## Design choices made for performance
 
 - **One editor view per group.** CodeMirror states are kept per document
@@ -76,10 +115,23 @@ await browser.execute(() => performance.getEntriesByName("saras:ready")[0].start
   when the limit was hit). Files over 32 MiB are refused by the standard
   editor instead of freezing it. A large-file mode is planned.
 - **SQLite in WAL mode**, with session and recovery writes debounced.
+- **Large files** are never loaded whole: a sparse line index is built
+  in the background, lines are read on demand, edits are kept as line
+  pieces, and saves stream to disk.
+- **Workers for heavy JavaScript.** Formatters and minifiers load on
+  first use in a worker, and their results are applied as minimal edits
+  rather than replacing the document. The regex tester runs in its own
+  worker, which is terminated after 2 s.
+- **Streaming natively.** Terminal output, search results, LSP messages
+  and hashing progress cross IPC through channels in batches, not one
+  event per item.
+- **Git status** is one `git status --porcelain=v2 -z` call, refreshed
+  after file changes (debounced), not polled.
 
 ## Not measured yet
 
-Typing latency, open/save time by file size, memory use with many tabs
-and groups, quick-open indexing time on large repositories, completion
-latency, and release-build startup on Windows. Benchmarks for these will
-be added together with the large-file work in Phase 3.
+Typing latency, open/save time by file size in the standard editor,
+memory use with many tabs and groups, quick-open indexing time on large
+repositories, completion and language-server latency, terminal
+throughput, Git status time on large repositories, and anything on
+Windows or in a release build of the app.

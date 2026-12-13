@@ -75,6 +75,17 @@ regular expression and `--no-ignore` to include ignored and hidden files):
 cargo run --release -p saras-search --example search_bench -- <folder> <pattern>
 ```
 
+Time large-file mode (`--make <file> <megabytes>` generates a test log
+first) and file hashing:
+
+```bash
+cargo run --release -p saras-large-file --example large_bench -- <file> [pattern]
+```
+
+```bash
+cargo run --release -p saras-tools --example hash_bench -- <file> [md5|sha1|sha256|sha384|sha512...]
+```
+
 Build a release bundle (`.deb`, `.rpm`, AppImage on Linux; NSIS and MSI on
 Windows):
 
@@ -112,6 +123,10 @@ pnpm test:e2e
 Each test gets its own temporary home, XDG directories and database, so
 the suite never touches your real settings. If `DISPLAY` is not set, the
 harness starts Xvfb itself. Set `SARAS_BINARY` to test a different build.
+
+The language-server and Git tests need `git` on `PATH`; the
+TypeScript language server they use is a dev dependency of `tests/e2e`,
+so `pnpm install` provides it.
 
 Known WebKitWebDriver quirk: it can drop a repeated keystroke ("gamma"
 arrives as "gama"). Test strings avoid doubled letters.

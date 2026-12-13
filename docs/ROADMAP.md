@@ -7,10 +7,52 @@
 | 0 | Architecture, monorepo, toolchain, docs, ADRs | **Done** |
 | 1 | Desktop shell, layout, themes, explorer, open/edit/save, tabs, session restore, hot exit, settings | **Done** (Linux tested) |
 | 2 | Editor: CodeMirror setup, languages, editor options, completion and snippets, navigation, find and workspace search/replace, editor groups and vertical tabs, VS Code / Vim / Emacs keymaps, keybinding editor, workspace settings | **Done** (Linux tested) |
-| 3 | Performance and developer tools: large-file mode and hex view, integrated terminal, language servers (LSP), Git, formatting, problems and output panels | Planned |
+| 3 | Performance and developer tools: large-file mode, hex view and encoding inspector, integrated terminal, Git, language servers (LSP) and Problems panel, formatting and minification, developer utilities, Markdown preview, file comparison | **Done** (Linux tested) |
 | 4 | Diagrams (Excalidraw, Mermaid) and the AI assistant (pluggable providers, keys in the OS keychain) | Planned |
 | 5 | Web app (Axum + PostgreSQL) and real-time collaboration | Planned |
 | 6 | Hardening: plugin permissions, packaging, auto-update, accessibility and security review | Planned |
+
+## Known limitations of Phase 3
+
+- **Windows is still untested.** The terminal (ConPTY), shell discovery,
+  `.cmd` language-server launching and Git path handling are written for
+  Windows but have not run there.
+- **Terminal:** no shell integration (command marks, working-directory
+  tracking), no search in terminal output, no clickable links, and
+  terminals are not restored after a restart (by design they are never
+  started automatically).
+- **Large-file mode** has no syntax highlighting or language features,
+  edits whole lines, and searches in about 2 s per GB. The hex viewer is
+  read-only.
+- **Git:** no hunk or line staging, no stash, blame, rebase or merge
+  tools (conflicted files are listed and can be opened and staged once
+  fixed). Remote operations that need interactive authentication fail
+  with git's message instead of prompting; a credential helper is
+  needed.
+- **Language servers** are not bundled; Saras shows how to install them.
+  Code actions, semantic highlighting, inlay hints and call hierarchy are
+  not implemented. The outline and breadcrumbs still come from the
+  syntax tree. One server runs per language and folder. Hover works but
+  could not be covered by the automated tests.
+- **Problems** shows language-server diagnostics only. There is no
+  separate Output panel; a server's log opens as a document ("Language
+  Server: Show Log").
+- **Formatting:** Prettier's built-in languages only (no Prettier
+  plugins); project configuration is read from JSON files only, and only
+  layout options are used. CSS inside HTML is not minified, and the HTML
+  minifier keeps one space between inline elements so rendering cannot
+  change. Format Folder skips files with unsaved changes.
+- **Developer tools:** the Markdown preview shows images as their alt
+  text and links as plain text (nothing is loaded). The regex tester uses
+  JavaScript syntax; in WebKit a catastrophic pattern may be abandoned by
+  the engine and reported with a warning rather than as a timeout.
+  Snippets support tab stops and placeholders but not VS Code variables
+  (`$TM_FILENAME` and similar); choice lists insert their first option.
+  The JSON viewer parses on the UI thread (up to 64 MB). The colour
+  picker has no screen eyedropper.
+- **Performance** is measured for large files, hashing and one
+  formatting case (see [PERFORMANCE.md](PERFORMANCE.md)); typing latency,
+  memory and language-server latency are not.
 
 ## Known limitations of Phase 2
 
@@ -48,10 +90,9 @@
   path, not in a file in the folder, so they are not shared through
   version control. Renaming or moving the folder loses them.
 - **Symbols** (outline, go to symbol, breadcrumbs) come from the syntax
-  tree, not from a language server. Languages highlighted with a simple
-  tokenizer (Batch, Fish and other legacy modes) have no symbols.
-- **Formatting, the terminal and other Phase 3 features** are listed in
-  the palette and say they are not available yet.
+  tree. Languages highlighted with a simple tokenizer (Batch, Fish and
+  other legacy modes) have no symbols. Workspace symbols (Ctrl+T) need a
+  language server.
 
 ## Limitations carried over from Phase 1
 
@@ -60,9 +101,8 @@ These are real gaps, not bugs to discover:
 - **No CI yet.** The code avoids Unix-only APIs and handles Windows path
   rules (reserved names, illegal characters, drive paths).
 - **macOS** is not a target and has not been built.
-- **Files over 32 MiB** are refused with a clear message. There is no
-  large-file mode yet, and no hex viewer: binary files show a "binary
-  file" notice instead of opening.
+- **Files over 32 MiB** open in large-file mode (Phase 3), and binary
+  files can be opened in the hex viewer.
 - **Themes:** five built-in themes. Custom theme import is not exposed in
   the UI yet, though the validator for it exists in `@saras/themes`.
 - **Conflict detection** compares modification time (ms) and size. An
@@ -74,6 +114,5 @@ These are real gaps, not bugs to discover:
   explorer (see [SECURITY.md](SECURITY.md)). Open them with Open File (Ctrl+O).
 - **Recent paths** remain accessible to the UI until removed from the
   recent list. This is what lets the session restore without asking.
-- **Performance** is measured for startup and workspace search only (see
-  [PERFORMANCE.md](PERFORMANCE.md)).
-- **No bottom panel** (terminal, problems, output) yet.
+- **Performance** of startup and workspace search is measured in
+  [PERFORMANCE.md](PERFORMANCE.md).
