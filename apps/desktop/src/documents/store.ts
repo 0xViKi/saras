@@ -7,7 +7,30 @@ import { groupIds, leaf, type LayoutNode } from "./layoutTree";
  *  no text buffer. */
 export type DocStatus = "loading" | "ready" | "error" | "viewer";
 
-export type ViewerKind = "large" | "hex" | "diff";
+export type ViewerKind = "large" | "hex" | "diff" | "tool";
+
+/** Developer tools shown as editor tabs. */
+export type ToolId = "codec" | "hash" | "json" | "regex" | "color" | "uuid" | "timestamp" | "snippets" | "markdown";
+
+export const TOOL_TITLES: Record<ToolId, string> = {
+  codec: "Encode / Decode",
+  hash: "Hash",
+  json: "JSON Viewer",
+  regex: "Regex Tester",
+  color: "Colour",
+  uuid: "UUID Generator",
+  timestamp: "Timestamp Converter",
+  snippets: "Snippets",
+  markdown: "Markdown Preview",
+};
+
+export interface ToolRef {
+  id: ToolId;
+  /** Document the tool works on (Markdown preview). */
+  source: string | null;
+  /** Title override (e.g. "Preview README.md"). */
+  title: string | null;
+}
 
 /** One side of a comparison. */
 export type DiffSide =
@@ -16,6 +39,8 @@ export type DiffSide =
   | { kind: "git"; root: string; rev: string | null; path: string; label: string }
   /** A file on disk, or its open (possibly unsaved) buffer. */
   | { kind: "file"; path: string; label: string }
+  /** A file as saved on disk, ignoring unsaved edits. */
+  | { kind: "disk"; path: string; label: string }
   /** Nothing (an added or deleted file). */
   | { kind: "empty"; label: string };
 
@@ -60,6 +85,8 @@ export interface DocMeta {
   viewer: ViewerKind | null;
   /** What a "diff" viewer compares. */
   diff: DiffSpec | null;
+  /** The tool a "tool" viewer shows. */
+  tool: ToolRef | null;
 }
 
 export interface ClosedDoc {
@@ -133,8 +160,9 @@ export function updateDoc(id: string, patch: Partial<DocMeta>): void {
   });
 }
 
-export function docTitle(doc: Pick<DocMeta, "path" | "untitledIndex"> & { diff?: DiffSpec | null }): string {
+export function docTitle(doc: Pick<DocMeta, "path" | "untitledIndex"> & { diff?: DiffSpec | null; tool?: ToolRef | null }): string {
   if (doc.diff) return doc.diff.title;
+  if (doc.tool) return doc.tool.title ?? TOOL_TITLES[doc.tool.id];
   return doc.path ? basename(doc.path) : `Untitled-${doc.untitledIndex ?? 1}`;
 }
 

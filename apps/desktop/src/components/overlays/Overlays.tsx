@@ -22,6 +22,9 @@ import { SymbolIcon } from "../outline/SymbolIcon";
 import { openLocation, workspaceSymbols, type SymbolHit } from "../../lsp/manager";
 import { createDiffView, languageById, loadLanguage, type SymbolKind } from "@saras/editor";
 import { useFormatPreview } from "../../format/preview";
+import { snippetsFor, type Completion } from "@saras/editor";
+import { snippetsForLanguage } from "../../tools/snippets";
+import { insertSnippetInto } from "../../tools/commands";
 
 export function Overlays() {
   const overlay = useUi((s) => s.overlay);
@@ -39,6 +42,7 @@ export function Overlays() {
       <BranchPicker open={overlay === "branches"} />
       <WorkspaceSymbolPicker open={overlay === "workspaceSymbols"} />
       <FormatPreview />
+      <SnippetPicker open={overlay === "snippets"} />
       <SettingsPanel open={overlay === "settings"} onClose={closeOverlay} />
       <KeybindingsPanel open={overlay === "keybindings"} onClose={closeOverlay} />
       <DialogHost />
@@ -282,6 +286,54 @@ function BranchPicker({ open }: { open: boolean }) {
         else if (i.hint !== "current") void checkout(i.name, i.remote);
       }}
       emptyText={error ?? (branches === null ? "Reading branches…" : "No branches")}
+    />
+  );
+}
+
+interface SnippetItem extends PickerItem {
+  insert: () => void;
+}
+
+/** Choose a snippet (yours first, then the language's) to insert. */
+function SnippetPicker({ open }: { open: boolean }) {
+  const doc = useDocs((s) => (s.activeId ? s.docs[s.activeId] : undefined));
+  const items = useMemo<SnippetItem[]>(() => {
+    if (!open || !doc || doc.status !== "ready") return [];
+    const view = () => registry.activeView();
+    const user = snippetsForLanguage(doc.languageId).map((sn) => ({
+      id: `u:${sn.id}`,
+      label: sn.prefix,
+      detail: sn.description,
+      hint: sn.language === "*" ? "yours, all languages" : "yours",
+      insert: () => {
+        const v = view();
+        if (v) insertSnippetInto(v, sn.body);
+      },
+    }));
+    const builtin = snippetsFor(doc.languageId).map((c: Completion, i) => ({
+      id: `b:${i}:${c.label}`,
+      label: c.label,
+      detail: c.detail ?? "",
+      hint: "built-in",
+      insert: () => {
+        const v = view();
+        if (!v || typeof c.apply !== "function") return;
+        const sel = v.state.selection.main;
+        c.apply(v, c, sel.from, sel.to);
+        v.focus();
+      },
+    }));
+    return [...user, ...builtin];
+  }, [open, doc]);
+  return (
+    <Picker
+      open={open}
+      onClose={closeOverlay}
+      items={items}
+      matchText={(i) => `${i.label} ${i.detail ?? ""}`}
+      placeholder={doc ? `Insert a ${doc.languageId} snippet` : "Insert a snippet"}
+      onPick={(i) => requestAnimationFrame(i.insert)}
+      emptyText="No snippets for this language. Create one with “Snippets: Manage Snippets”."
     />
   );
 }

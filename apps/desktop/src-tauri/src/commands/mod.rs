@@ -9,6 +9,7 @@ pub mod lsp;
 pub mod search;
 pub mod store;
 pub mod terminal;
+pub mod tools;
 pub mod workspace;
 
 use crate::error::CmdResult;

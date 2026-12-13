@@ -8,6 +8,7 @@ import { Welcome } from "../welcome/Welcome";
 import { Breadcrumbs } from "./Breadcrumbs";
 import { DocBanners } from "./DocBanners";
 import { DocError } from "./DocError";
+import { ToolView } from "../tools/ToolView";
 import { DiffView } from "../viewers/DiffView";
 import { HexView } from "../viewers/HexView";
 import { LargeFileView } from "../viewers/LargeFileView";
@@ -136,6 +137,7 @@ function EditorGroupView({ groupId }: { groupId: string }) {
           {doc?.status === "viewer" && doc.viewer === "large" && <LargeFileView key={doc.id} doc={doc} />}
           {doc?.status === "viewer" && doc.viewer === "hex" && <HexView key={doc.id} doc={doc} />}
           {doc?.status === "viewer" && doc.viewer === "diff" && doc.diff && <DiffView key={doc.id} doc={doc} />}
+          {doc?.status === "viewer" && doc.viewer === "tool" && doc.tool && <ToolView key={doc.id} doc={doc} />}
           {!doc && <div className="editor-group__empty">No editor open in this group</div>}
           {dropZone && <div className={`editor-group__drop editor-group__drop--${dropZone}`} />}
         </div>

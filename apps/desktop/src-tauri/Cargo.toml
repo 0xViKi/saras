@@ -26,6 +26,7 @@ saras-terminal.workspace = true
 saras-large-file.workspace = true
 saras-git.workspace = true
 saras-lsp.workspace = true
+saras-tools.workspace = true
 serde.workspace = true
 serde_json.workspace = true
 ts-rs.workspace = true

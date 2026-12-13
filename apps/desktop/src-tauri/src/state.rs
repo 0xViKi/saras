@@ -28,6 +28,8 @@ pub struct AppState {
     large: Mutex<(u32, HashMap<u32, Arc<LargeSession>>)>,
     pub git: crate::commands::git::SharedGit,
     pub lsp: saras_lsp::LspManager,
+    /// Cancel flags of running utility operations (file hashing).
+    ops: Mutex<HashMap<u32, Arc<AtomicBool>>>,
 }
 
 impl AppState {
@@ -45,6 +47,7 @@ impl AppState {
             large: Mutex::new((0, HashMap::new())),
             git: Default::default(),
             lsp: saras_lsp::LspManager::new(),
+            ops: Mutex::new(HashMap::new()),
         }
     }
 
@@ -128,6 +131,29 @@ impl AppState {
         if let Ok(mut w) = self.watchers.lock() {
             w.remove(root);
         }
+    }
+
+    /// Register a cancellable operation.
+    pub fn begin_op(&self, id: u32) -> Arc<AtomicBool> {
+        let flag = Arc::new(AtomicBool::new(false));
+        let mut ops = self.ops.lock().unwrap_or_else(|e| e.into_inner());
+        if let Some(previous) = ops.insert(id, flag.clone()) {
+            previous.store(true, Ordering::Relaxed);
+        }
+        flag
+    }
+
+    pub fn cancel_op(&self, id: u32) {
+        if let Some(flag) = self.ops.lock().unwrap_or_else(|e| e.into_inner()).get(&id) {
+            flag.store(true, Ordering::Relaxed);
+        }
+    }
+
+    pub fn end_op(&self, id: u32) {
+        self.ops
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .remove(&id);
     }
 
     /// Register a new search, cancelling the one before it.

@@ -16,7 +16,7 @@ import { adjacentGroup, groupIds, removeGroup, splitGroup, type SplitSide } from
 import { dropDocTimers, persistRecovery, recomputeDirty } from "./changes";
 import { saveDoc } from "./save";
 import { viewerHooks } from "./viewers";
-import { derive, docTitle, findDocByPath, getDoc, groupsOf, updateDoc, useDocs, type DiffSide, type DiffSpec, type DocMeta, type EditorGroup, type ViewerKind } from "./store";
+import { derive, docTitle, findDocByPath, getDoc, groupsOf, updateDoc, useDocs, type DiffSide, type DiffSpec, type DocMeta, type ToolId, type EditorGroup, type ViewerKind } from "./store";
 
 const MAX_CLOSED = 30;
 
@@ -59,6 +59,7 @@ function baseMeta(id: string, path: string | null): DocMeta {
     saving: false,
     viewer: null,
     diff: null,
+    tool: null,
   };
 }
 
@@ -120,7 +121,7 @@ export interface OpenOptions {
 }
 
 function diffKey(spec: DiffSpec): string {
-  const side = (d: DiffSide) => (d.kind === "git" ? `git:${d.root}:${d.rev ?? ":"}:${d.path}` : d.kind === "file" ? `file:${d.path}` : "empty");
+  const side = (d: DiffSide) => (d.kind === "git" ? `git:${d.root}:${d.rev ?? ":"}:${d.path}` : d.kind === "file" ? `file:${d.path}` : d.kind === "disk" ? `disk:${d.path}` : "empty");
   return `${side(spec.left)}|${side(spec.right)}`;
 }
 
@@ -143,6 +144,26 @@ export function openDiff(spec: DiffSpec, opts: { groupId?: string } = {}): strin
   insertDoc(meta, true, groupId);
   activateDoc(id, groupId);
   return id;
+}
+
+/** Open a developer tool tab, or focus the one already open. */
+export function openTool(id: ToolId, opts: { source?: string | null; title?: string | null; groupId?: string } = {}): string {
+  const source = opts.source ?? null;
+  const existing = Object.values(useDocs.getState().docs).find((d) => d.tool?.id === id && d.tool.source === source);
+  const groupId = targetGroup(opts.groupId);
+  if (existing) {
+    addTab(groupId, existing.id, true);
+    activateDoc(existing.id, groupId);
+    return existing.id;
+  }
+  const docId = newId();
+  const meta = baseMeta(docId, null);
+  meta.status = "viewer";
+  meta.viewer = "tool";
+  meta.tool = { id, source, title: opts.title ?? null };
+  insertDoc(meta, true, groupId);
+  activateDoc(docId, groupId);
+  return docId;
 }
 
 /** Open a file in a tab, or focus it if it is already open. */

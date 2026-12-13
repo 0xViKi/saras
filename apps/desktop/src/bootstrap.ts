@@ -9,6 +9,10 @@ import { installKeyboard } from "./commands/keyboard";
 import { installGit, onGitFsChanges, refreshSoon } from "./state/git";
 import { installGitGutter } from "./state/gitGutter";
 import { installLsp } from "./lsp/manager";
+import { addHostExtension } from "./documents/buffers";
+import { installToolSource } from "./tools/source";
+import { loadSnippets } from "./tools/snippets";
+import { userSnippetExtension } from "./tools/snippetSource";
 import { registerAppCommands } from "./commands/appCommands";
 import {
   checkDocsOnDisk,
@@ -45,10 +49,13 @@ export async function bootstrap(): Promise<() => Promise<void>> {
   installGit();
   installGitGutter();
   installLsp();
+  installToolSource();
+  addHostExtension(userSnippetExtension);
 
   return async () => {
     if (rejected.length) toast("warning", "Some settings were invalid and were reset", rejected.join(", "));
     if (rejectedBindings.length) toast("warning", "Some keybindings were invalid and were ignored", rejectedBindings.join("\n"));
+    void loadSnippets();
     await restoreSession(boot);
     const zoom = useLayout.getState().zoom;
     if (zoom !== 1) void getCurrentWebview().setZoom(zoom);

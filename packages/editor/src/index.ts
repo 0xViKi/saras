@@ -1,6 +1,7 @@
 export { DEFAULT_EDITOR_OPTIONS, parseRulers, type EditorOptions } from "./options";
 export { createEditorState, reconfigure, setKeyProfile, setLanguage, type CreateStateArgs } from "./setup";
 export { hasSnippets, snippetsFor } from "./snippets";
+export { snippet, snippetCompletion, type Completion, type CompletionSource } from "@codemirror/autocomplete";
 export {
   LANGUAGES,
   PLAIN_TEXT_ID,

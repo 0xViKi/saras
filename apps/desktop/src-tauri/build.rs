@@ -65,6 +65,9 @@ const COMMANDS: &[&str] = &[
     "lsp_send",
     "lsp_stop",
     "lsp_log",
+    "tools_hash_text",
+    "tools_hash_file",
+    "tools_cancel",
 ];
 
 fn main() {

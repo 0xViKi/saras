@@ -85,9 +85,17 @@ export function editorOptionsFor(doc: DocMeta | undefined): EditorOptions {
   };
 }
 
+/** Extensions other modules add to every editor (e.g. user snippets). */
+const extraExtensions: ((id: string) => Extension)[] = [];
+
+export function addHostExtension(f: (id: string) => Extension): void {
+  extraExtensions.push(f);
+}
+
 function hostExtensions(id: string, groupId: string): Extension[] {
   return [
     hostKeymap,
+    ...extraExtensions.map((f) => f(id)),
     changeMarkers(() => changeBase(id)),
     lspCompartment.of(lspExtension(id)),
     EditorView.updateListener.of((u) => {

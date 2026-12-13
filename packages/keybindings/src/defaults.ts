@@ -75,6 +75,8 @@ export const VSCODE_BINDINGS: readonly Keybinding[] = [
   { key: "f8", command: "editor.nextProblem", when: E },
   { key: "shift+f8", command: "editor.previousProblem", when: E },
   { key: "mod+shift+m", command: "workbench.showProblems" },
+  { key: "mod+k v", command: "markdown.previewToSide" },
+  { key: "mod+shift+v", command: "markdown.preview", when: "editorFocus" },
   { key: "mod+alt+k", command: "editor.toggleBookmark", when: E },
   { key: "alt+f5", command: "git.nextChange", when: E },
   { key: "shift+alt+f5", command: "git.previousChange", when: E },

@@ -18,8 +18,8 @@ let lastCollapse = true;
 
 async function loadSide(side: DiffSide): Promise<Loaded> {
   if (side.kind === "empty") return { text: "" };
-  if (side.kind === "file") {
-    const open = findDocByPath(side.path);
+  if (side.kind === "file" || side.kind === "disk") {
+    const open = side.kind === "file" ? findDocByPath(side.path) : undefined;
     if (open && open.status === "ready" && registry.has(open.id)) return { text: registry.text(open.id) ?? "" };
     try {
       const doc = await ipc.readTextFile(side.path, undefined, getSetting("files.editorSizeLimit") * 1024 * 1024);

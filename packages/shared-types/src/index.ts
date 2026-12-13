@@ -87,3 +87,9 @@ export type { GitStatus } from "./generated/GitStatus";
 // Language servers
 export type { LspEvent } from "./generated/LspEvent";
 export type { ResolvedProgram } from "./generated/ResolvedProgram";
+
+// Developer tools
+export type { FileHashes } from "./generated/FileHashes";
+export type { HashAlgorithm } from "./generated/HashAlgorithm";
+export type { HashProgress } from "./generated/HashProgress";
+export type { HashResult } from "./generated/HashResult";

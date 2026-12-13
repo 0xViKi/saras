@@ -5,6 +5,10 @@
  */
 import { Channel, invoke } from "@tauri-apps/api/core";
 import type {
+  FileHashes,
+  HashAlgorithm,
+  HashProgress,
+  HashResult,
   Bootstrap,
   DirEntry,
   FileIndex,
@@ -173,6 +177,15 @@ export const ipc = {
   lspSend: (id: number, message: string) => call<void>("lsp_send", { id, message }),
   lspStop: (id: number) => call<void>("lsp_stop", { id }),
   lspLog: (id: number) => call<string>("lsp_log", { id }),
+
+  // Developer tools
+  hashText: (text: string, algorithms: HashAlgorithm[]) => call<HashResult[]>("tools_hash_text", { text, algorithms }),
+  hashFile: (path: string, algorithms: HashAlgorithm[], opId: number, onProgress: (p: HashProgress) => void) => {
+    const channel = new Channel<HashProgress>();
+    channel.onmessage = onProgress;
+    return call<FileHashes>("tools_hash_file", { path, algorithms, opId, onProgress: channel });
+  },
+  toolsCancel: (opId: number) => call<void>("tools_cancel", { opId }),
 
   // Local store
   getSettings: (scope: string) => call<Record<string, unknown> | null>("get_settings", { scope }),

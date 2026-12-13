@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-tools-cancel"
+description = "Enables the tools_cancel command without any pre-configured scope."
+commands.allow = ["tools_cancel"]
+
+[[permission]]
+identifier = "deny-tools-cancel"
+description = "Denies the tools_cancel command without any pre-configured scope."
+commands.deny = ["tools_cancel"]

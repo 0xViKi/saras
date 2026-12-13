@@ -99,6 +99,9 @@ pub fn run() {
             commands::lsp::lsp_send,
             commands::lsp::lsp_stop,
             commands::lsp::lsp_log,
+            commands::tools::tools_hash_text,
+            commands::tools::tools_hash_file,
+            commands::tools::tools_cancel,
         ])
         .build(tauri::generate_context!())
         .expect("error while building Saras")

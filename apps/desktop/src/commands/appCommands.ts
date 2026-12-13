@@ -82,6 +82,7 @@ import { activeTheme } from "../theme";
 import { registerCommands, type Command } from "./registry";
 import { lspCommands } from "../lsp/commands";
 import { formatCommands } from "../format/commands";
+import { toolCommands } from "../tools/commands";
 
 const active = () => useDocs.getState().activeId;
 const gitReady = () => useGit.getState().phase === "ready";
@@ -565,6 +566,7 @@ export function registerAppCommands(): () => void {
     ...gitCommands(),
     ...lspCommands(),
     ...formatCommands(),
+    ...toolCommands(),
   ];
   const defined = new Set(commands.map((c) => c.id));
   return registerCommands([...commands, ...editorCommands(defined)]);

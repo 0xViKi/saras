@@ -1,4 +1,4 @@
-import { Columns2, GitCompare, Pin, Rows2, X } from "lucide-react";
+import { Columns2, GitCompare, Wrench, Pin, Rows2, X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { ContextMenu, IconButton, type MenuItem } from "@saras/ui";
 import {
@@ -157,7 +157,13 @@ export function TabBar({ groupId, vertical = false }: { groupId: string; vertica
               setMenu({ x: e.clientX, y: e.clientY, id: doc.id });
             }}
           >
-            {doc.diff ? <GitCompare size={14} className="tab__diff-icon" /> : <FileIcon path={doc.path ?? "untitled.txt"} size={14} />}
+            {doc.diff ? (
+              <GitCompare size={14} className="tab__diff-icon" />
+            ) : doc.tool ? (
+              <Wrench size={14} className="tab__diff-icon" />
+            ) : (
+              <FileIcon path={doc.path ?? "untitled.txt"} size={14} />
+            )}
             <TabLabel doc={doc} />
             {descriptions[doc.id] && <span className="tab__desc">{descriptions[doc.id]}</span>}
             <button
