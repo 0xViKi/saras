@@ -1,6 +1,7 @@
 import { ENCODING_LABELS, LINE_ENDING_LABELS } from "@saras/shared-types";
-import { AlertCircle, AlertTriangle, ArrowDown, ArrowUp, Braces, FolderClosed, GitBranch, Keyboard, Loader2, Play } from "lucide-react";
+import { AlertCircle, AlertTriangle, ArrowDown, ArrowUp, Braces, FolderClosed, GitBranch, Keyboard, Loader2, Play, X } from "lucide-react";
 import { docLspState, problemCounts, useLsp } from "../../lsp/manager";
+import { useFormatBusy } from "../../format/client";
 import { serverMenu, showInstallHelp, showProblems } from "../../lsp/commands";
 import type { DocMeta } from "../../documents";
 import { remoteOp, useGit } from "../../state/git";
@@ -49,6 +50,18 @@ function GitStatusItems() {
         )
       )}
     </>
+  );
+}
+
+function FormatBusyItem() {
+  const jobs = useFormatBusy((s) => s.visible);
+  if (!jobs.length) return null;
+  return (
+    <Item onClick={() => void runCommand("editor.cancelFormat")} title="Click to cancel">
+      <span data-format-busy>
+        <Loader2 size={12} className="spin" /> {jobs[jobs.length - 1]!.label}… <X size={11} />
+      </span>
+    </Item>
   );
 }
 
@@ -125,6 +138,7 @@ export function StatusBar() {
         )}
         <GitStatusItems />
         <ProblemsItem />
+        <FormatBusyItem />
         {dirtyCount > 0 && <Item title="Documents with unsaved changes">{dirtyCount} unsaved</Item>}
         {vimMode && doc && (
           <span className={`status-bar__item status-bar__vim is-${vimMode.split(" ")[0]!.toLowerCase()}`} title="Vim mode" data-vim-mode={vimMode}>

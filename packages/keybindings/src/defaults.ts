@@ -99,6 +99,7 @@ export const VSCODE_BINDINGS: readonly Keybinding[] = [
   { key: "ctrl+space", command: "editor.triggerSuggest", when: E },
   { key: "mod+shift+space", command: "editor.triggerParameterHints", when: E },
   { key: "shift+alt+f", command: "editor.formatDocument", when: E },
+  { key: "mod+k mod+f", command: "editor.formatSelection", when: E },
 
   // Selection and multiple cursors
   { key: "mod+alt+arrowup", command: "editor.addCursorAbove", when: E },

@@ -10,7 +10,7 @@ import { isApplicationScoped } from "../../settings/schema";
 import { basename } from "../../lib/paths";
 import { ask } from "../../state/ui";
 
-const CATEGORIES: SettingCategory[] = ["Appearance", "Workbench", "Editor", "Suggestions", "Files", "Explorer", "Search", "Terminal", "Source Control", "Language Servers", "Keyboard"];
+const CATEGORIES: SettingCategory[] = ["Appearance", "Workbench", "Editor", "Suggestions", "Files", "Explorer", "Search", "Terminal", "Source Control", "Formatting", "Language Servers", "Keyboard"];
 
 export function SettingsPanel({ open, onClose }: { open: boolean; onClose: () => void }) {
   const [category, setCategory] = useState<SettingCategory>("Appearance");

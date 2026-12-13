@@ -95,6 +95,7 @@ export const BUILTIN_SERVERS: ServerDef[] = [
   { id: "yaml", name: "YAML Language Server", command: "yaml-language-server", args: ["--stdio"], languages: ["YAML"], install: "npm install -g yaml-language-server" },
   { id: "lua", name: "Lua Language Server", command: "lua-language-server", args: [], languages: ["Lua"] },
   { id: "jdtls", name: "Eclipse JDT Language Server", command: "jdtls", args: [], languages: ["Java"] },
+  { id: "csharp-ls", name: "csharp-ls", command: "csharp-ls", args: [], languages: ["C#"], install: "dotnet tool install --global csharp-ls" },
   { id: "taplo", name: "Taplo", command: "taplo", args: ["lsp", "stdio"], languages: ["TOML"], install: "cargo install taplo-cli --features lsp" },
 ];
 

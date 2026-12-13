@@ -81,6 +81,7 @@ import { exportSettings, getSetting, importSettings, setSetting } from "../setti
 import { activeTheme } from "../theme";
 import { registerCommands, type Command } from "./registry";
 import { lspCommands } from "../lsp/commands";
+import { formatCommands } from "../format/commands";
 
 const active = () => useDocs.getState().activeId;
 const gitReady = () => useGit.getState().phase === "ready";
@@ -563,6 +564,7 @@ export function registerAppCommands(): () => void {
     ...navigationCommands(),
     ...gitCommands(),
     ...lspCommands(),
+    ...formatCommands(),
   ];
   const defined = new Set(commands.map((c) => c.id));
   return registerCommands([...commands, ...editorCommands(defined)]);

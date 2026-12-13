@@ -1,7 +1,7 @@
 import { ENCODING_LABELS, type GitBranch, type TextEncoding } from "@saras/shared-types";
 import { bookmarkLines, documentSymbols, EditorSelection, languageNames } from "@saras/editor";
 import { Bookmark, Clock, FileText, GitBranch as GitBranchIcon, Plus, Terminal } from "lucide-react";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Button, Modal, Picker, ToastStack, type PickerItem } from "@saras/ui";
 import { openFile, reopenWithEncoding, setDocLanguage, setSaveEncoding, useDocs } from "../../documents";
 import { ipc } from "../../ipc/client";
@@ -20,7 +20,8 @@ import { SettingsPanel } from "../settings/SettingsPanel";
 import { KeybindingsPanel } from "../settings/KeybindingsPanel";
 import { SymbolIcon } from "../outline/SymbolIcon";
 import { openLocation, workspaceSymbols, type SymbolHit } from "../../lsp/manager";
-import type { SymbolKind } from "@saras/editor";
+import { createDiffView, languageById, loadLanguage, type SymbolKind } from "@saras/editor";
+import { useFormatPreview } from "../../format/preview";
 
 export function Overlays() {
   const overlay = useUi((s) => s.overlay);
@@ -37,6 +38,7 @@ export function Overlays() {
       <ShellPicker open={overlay === "shells"} />
       <BranchPicker open={overlay === "branches"} />
       <WorkspaceSymbolPicker open={overlay === "workspaceSymbols"} />
+      <FormatPreview />
       <SettingsPanel open={overlay === "settings"} onClose={closeOverlay} />
       <KeybindingsPanel open={overlay === "keybindings"} onClose={closeOverlay} />
       <DialogHost />
@@ -281,6 +283,48 @@ function BranchPicker({ open }: { open: boolean }) {
       }}
       emptyText={error ?? (branches === null ? "Reading branches…" : "No branches")}
     />
+  );
+}
+
+/** Before/after diff of a format or minify, to accept or reject. */
+function FormatPreview() {
+  const request = useFormatPreview((s) => s.request);
+  const host = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!request || !host.current) return;
+    const parent = host.current;
+    let handle: ReturnType<typeof createDiffView> | null = null;
+    let disposed = false;
+    void loadLanguage(languageById(request.languageId)).then((language) => {
+      if (disposed) return;
+      handle = createDiffView({ parent, original: request.original, modified: request.modified, language, layout: "split", wrap: true, collapse: true });
+    });
+    return () => {
+      disposed = true;
+      handle?.destroy();
+    };
+  }, [request]);
+  if (!request) return null;
+  return (
+    <Modal open onClose={() => request.resolve(false)} label={request.title} width="min(1200px, 94vw)" className="format-preview">
+      <div className="format-preview__head">
+        <div className="dialog__title">{request.title}</div>
+        <div className="dialog__message">{request.detail}</div>
+      </div>
+      <div className="format-preview__labels">
+        <span>Before</span>
+        <span>After</span>
+      </div>
+      <div className="format-preview__diff" ref={host} data-format-preview />
+      <div className="dialog__buttons">
+        <Button variant="primary" onClick={() => request.resolve(true)} autoFocus>
+          Apply
+        </Button>
+        <Button variant="ghost" onClick={() => request.resolve(false)}>
+          Cancel
+        </Button>
+      </div>
+    </Modal>
   );
 }
 

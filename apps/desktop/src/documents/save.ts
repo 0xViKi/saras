@@ -23,6 +23,10 @@ export interface SaveOptions {
   quiet?: boolean;
 }
 
+/** Set by the formatting service (kept out of this module to avoid a
+ *  dependency cycle). Runs before a non-quiet save. */
+export const saveHooks: { beforeSave?: (id: string, opts: SaveOptions) => Promise<void> } = {};
+
 /** Changes applied on save according to settings (undoable). */
 function saveTransforms(id: string): void {
   const state = registry.state(id);
@@ -63,6 +67,14 @@ export async function saveDoc(id: string, opts: SaveOptions = {}): Promise<boole
     }
   }
 
+  if (saveHooks.beforeSave) {
+    try {
+      await saveHooks.beforeSave(id, opts);
+    } catch (err) {
+      console.warn("[save] format on save failed", err);
+    }
+    if (getDoc(id)?.saving) return false;
+  }
   saveTransforms(id);
   const state = registry.state(id);
   if (!state) return false;

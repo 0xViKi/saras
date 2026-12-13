@@ -4,7 +4,7 @@ import { BUILTIN_THEMES } from "@saras/themes";
  * Declarative settings schema. The settings UI, validation and defaults are
  * all derived from this list, so adding a setting means adding one entry.
  */
-export type SettingCategory = "Appearance" | "Workbench" | "Editor" | "Suggestions" | "Files" | "Explorer" | "Search" | "Terminal" | "Source Control" | "Language Servers" | "Keyboard";
+export type SettingCategory = "Appearance" | "Workbench" | "Editor" | "Suggestions" | "Files" | "Explorer" | "Search" | "Terminal" | "Source Control" | "Formatting" | "Language Servers" | "Keyboard";
 
 interface Base<K extends string, T> {
   key: K;
@@ -364,6 +364,50 @@ export const SETTINGS = [
     description: "Add a Signed-off-by trailer to commits.",
     type: "boolean",
     default: false,
+  },
+  { key: "editor.formatOnSave", category: "Formatting", title: "Format on save", description: "Format a document when you save it (not on auto save). Skipped for languages without a formatter.", type: "boolean", default: false },
+  {
+    key: "format.provider",
+    category: "Formatting",
+    title: "Formatter",
+    description: "Which formatter to use. Automatic uses the built-in Prettier for the languages it supports, and the language server for the rest.",
+    type: "enum",
+    default: "auto",
+    options: [
+      { value: "auto", label: "Automatic" },
+      { value: "prettier", label: "Built-in Prettier only" },
+      { value: "languageServer", label: "Language server first" },
+    ],
+  },
+  {
+    key: "format.preview",
+    category: "Formatting",
+    title: "Preview changes",
+    description: "Show a before-and-after diff to accept before the change is applied. Applied changes can always be undone.",
+    type: "enum",
+    default: "minify",
+    options: [
+      { value: "never", label: "Never" },
+      { value: "minify", label: "When minifying" },
+      { value: "always", label: "Always" },
+    ],
+  },
+  { key: "format.useProjectConfig", category: "Formatting", title: "Use project Prettier config", description: "Read layout options from a JSON .prettierrc, .prettierrc.json or the \"prettier\" key of package.json in the file's folder or above it. Plug-ins and overrides are not loaded.", type: "boolean", default: true },
+  { key: "format.printWidth", category: "Formatting", title: "Line width", description: "Prettier wraps lines longer than this.", type: "number", default: 80, min: 20, max: 400 },
+  { key: "format.semi", category: "Formatting", title: "Semicolons", description: "Add semicolons at the ends of JavaScript and TypeScript statements.", type: "boolean", default: true },
+  { key: "format.singleQuote", category: "Formatting", title: "Single quotes", description: "Prefer single quotes in JavaScript and TypeScript.", type: "boolean", default: false },
+  {
+    key: "format.trailingComma",
+    category: "Formatting",
+    title: "Trailing commas",
+    description: "Where Prettier adds trailing commas in multi-line lists.",
+    type: "enum",
+    default: "all",
+    options: [
+      { value: "all", label: "Wherever valid" },
+      { value: "es5", label: "Where valid in ES5" },
+      { value: "none", label: "None" },
+    ],
   },
   {
     key: "lsp.enabled",

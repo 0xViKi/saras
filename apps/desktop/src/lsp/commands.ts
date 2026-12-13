@@ -5,7 +5,6 @@
  */
 import {
   findReferences,
-  formatDocument,
   jumpToDeclaration,
   jumpToDefinition,
   jumpToImplementation,
@@ -255,13 +254,6 @@ export function lspCommands(): Command[] {
         const view = activeView();
         if (view) void renameSymbol(view);
       },
-    },
-    {
-      id: "editor.formatDocument",
-      title: "Format Document",
-      category: "Edit",
-      enabled: hasEditor,
-      run: withServer("Format Document", formatDocument),
     },
     { id: "editor.triggerParameterHints", title: "Trigger Parameter Hints", category: "Edit", enabled: hasEditor, run: withServer("Parameter hints", showSignatureHelp) },
     {

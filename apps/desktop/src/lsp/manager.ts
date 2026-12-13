@@ -891,3 +891,45 @@ export function problemCounts(problems: Record<string, ProblemEntry>): { errors:
   }
   return { errors, warnings, other };
 }
+
+/** Whether the document's server can format it (or a range of it). */
+export function canLspFormat(docId: string, range: boolean): boolean {
+  const caps = clientFor(docId)?.serverCapabilities;
+  if (!caps || attachedServer(docId)?.status !== "running") return false;
+  return range ? !!caps.documentRangeFormattingProvider : !!caps.documentFormattingProvider;
+}
+
+/** Formatting edits from the language server, as offsets into the
+ *  document's current text; null when the server cannot format it. */
+export async function lspFormattingEdits(
+  docId: string,
+  opts: { tabSize: number; insertSpaces: boolean; range?: { from: number; to: number } },
+): Promise<{ from: number; to: number; insert: string }[] | null> {
+  const client = clientFor(docId);
+  if (!client || !canLspFormat(docId, !!opts.range)) return null;
+  client.sync();
+  const file = fileFor(docId) as SarasFile | null;
+  if (!file) return null;
+  const doc = file.doc;
+  const toPos = (off: number) => {
+    const line = doc.lineAt(off);
+    return { line: line.number - 1, character: off - line.from };
+  };
+  const options = { tabSize: opts.tabSize, insertSpaces: opts.insertSpaces, trimTrailingWhitespace: true, insertFinalNewline: true };
+  const textDocument = { uri: file.uri };
+  const edits = opts.range
+    ? await client.request<unknown, TextEdit[] | null>("textDocument/rangeFormatting", {
+        textDocument,
+        options,
+        range: { start: toPos(opts.range.from), end: toPos(opts.range.to) },
+      })
+    : await client.request<unknown, TextEdit[] | null>("textDocument/formatting", { textDocument, options });
+  // The server answered for the text it was sent; edits made since then
+  // would make these offsets wrong.
+  if (registry.state(docId)?.doc !== doc) throw new Error("The document changed while it was being formatted.");
+  const pos = (p: { line: number; character: number }) => {
+    const line = doc.line(Math.min(doc.lines, p.line + 1));
+    return Math.min(line.to, line.from + p.character);
+  };
+  return (edits ?? []).map((e) => ({ from: pos(e.range.start), to: pos(e.range.end), insert: e.newText }));
+}
