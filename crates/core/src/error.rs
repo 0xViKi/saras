@@ -40,7 +40,11 @@ pub enum CoreError {
     #[error("{} was modified on disk since it was opened", .0.display())]
     Conflict(PathBuf),
     #[error("{} is {size} bytes, above the {limit}-byte limit for the standard editor", path.display())]
-    TooLarge { path: PathBuf, size: u64, limit: u64 },
+    TooLarge {
+        path: PathBuf,
+        size: u64,
+        limit: u64,
+    },
     #[error("{} appears to be a binary file", .0.display())]
     Binary(PathBuf),
     #[error("the text contains characters that {encoding} cannot represent")]
@@ -98,7 +102,10 @@ mod tests {
     fn io_errors_map_to_specific_kinds() {
         let e = CoreError::io("/x", std::io::Error::from(std::io::ErrorKind::NotFound));
         assert_eq!(e.kind(), ErrorKind::NotFound);
-        let e = CoreError::io("/x", std::io::Error::from(std::io::ErrorKind::PermissionDenied));
+        let e = CoreError::io(
+            "/x",
+            std::io::Error::from(std::io::ErrorKind::PermissionDenied),
+        );
         assert_eq!(e.kind(), ErrorKind::PermissionDenied);
         let e = CoreError::io("/x", std::io::Error::other("boom"));
         assert_eq!(e.kind(), ErrorKind::Io);

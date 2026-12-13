@@ -48,7 +48,10 @@ impl WorkspaceWatcher {
             .name("saras-watch".into())
             .spawn(move || debounce_loop(&rx, &root_str, &on_change))
             .map_err(|e| CoreError::Internal(e.to_string()))?;
-        Ok(Self { _watcher: watcher, root: root.to_path_buf() })
+        Ok(Self {
+            _watcher: watcher,
+            root: root.to_path_buf(),
+        })
     }
 
     pub fn root(&self) -> &Path {
@@ -84,7 +87,11 @@ fn debounce_loop(
                     .into_iter()
                     .map(|p: PathBuf| p.to_string_lossy().into_owned())
                     .collect();
-                on_change(ChangeBatch { root: root.to_string(), paths, rescan });
+                on_change(ChangeBatch {
+                    root: root.to_string(),
+                    paths,
+                    rescan,
+                });
                 rescan = false;
                 deadline = None;
             }
@@ -96,12 +103,10 @@ fn debounce_loop(
 /// Changes nobody looks at: Git's object store and Saras's own temp files
 /// from atomic saves.
 fn is_noise(path: &Path) -> bool {
-    let in_git_internals = path
-        .components()
-        .collect::<Vec<_>>()
-        .windows(2)
-        .any(|w| matches!(w, [Component::Normal(a), Component::Normal(b)]
-            if *a == ".git" && (*b == "objects" || *b == "logs")));
+    let in_git_internals = path.components().collect::<Vec<_>>().windows(2).any(|w| {
+        matches!(w, [Component::Normal(a), Component::Normal(b)]
+            if *a == ".git" && (*b == "objects" || *b == "logs"))
+    });
     let our_temp = path
         .file_name()
         .and_then(|n| n.to_str())
@@ -135,7 +140,12 @@ mod tests {
         let deadline = Instant::now() + Duration::from_secs(5);
         let target = root.join("new.txt").to_string_lossy().into_owned();
         while Instant::now() < deadline {
-            if seen.lock().unwrap().iter().any(|b| b.paths.contains(&target)) {
+            if seen
+                .lock()
+                .unwrap()
+                .iter()
+                .any(|b| b.paths.contains(&target))
+            {
                 return;
             }
             std::thread::sleep(Duration::from_millis(50));

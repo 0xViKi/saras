@@ -23,10 +23,17 @@ pub struct WorkspaceInfo {
 
 #[tauri::command]
 pub async fn open_folder_dialog(app: AppHandle) -> CmdResult<Option<WorkspaceInfo>> {
-    let Some(fp) = app.dialog().file().set_title("Open Folder").blocking_pick_folder() else {
+    let Some(fp) = app
+        .dialog()
+        .file()
+        .set_title("Open Folder")
+        .blocking_pick_folder()
+    else {
         return Ok(None);
     };
-    let path = fp.into_path().map_err(|e| CoreError::InvalidPath(e.to_string()))?;
+    let path = fp
+        .into_path()
+        .map_err(|e| CoreError::InvalidPath(e.to_string()))?;
     let root = app.state::<AppState>().grant_folder(&path)?;
     activate(&app, root).map(Some)
 }
@@ -64,7 +71,10 @@ fn activate(app: &AppHandle, root: PathBuf) -> CmdResult<WorkspaceInfo> {
         || root.to_string_lossy().into_owned(),
         |n| n.to_string_lossy().into_owned(),
     );
-    Ok(WorkspaceInfo { root: root.to_string_lossy().into_owned(), name })
+    Ok(WorkspaceInfo {
+        root: root.to_string_lossy().into_owned(),
+        name,
+    })
 }
 
 #[tauri::command]
@@ -102,7 +112,11 @@ pub async fn create_dir(state: State<'_, AppState>, path: String) -> CmdResult<S
 }
 
 #[tauri::command]
-pub async fn rename_path(state: State<'_, AppState>, from: String, to: String) -> CmdResult<String> {
+pub async fn rename_path(
+    state: State<'_, AppState>,
+    from: String,
+    to: String,
+) -> CmdResult<String> {
     let from = state.resolve_inside_root(&from)?;
     let to = state.resolve_inside_root(&to)?;
     blocking(move || {
@@ -113,7 +127,11 @@ pub async fn rename_path(state: State<'_, AppState>, from: String, to: String) -
 }
 
 #[tauri::command]
-pub async fn delete_path(state: State<'_, AppState>, path: String, to_trash: bool) -> CmdResult<()> {
+pub async fn delete_path(
+    state: State<'_, AppState>,
+    path: String,
+    to_trash: bool,
+) -> CmdResult<()> {
     let resolved = state.resolve_inside_root(&path)?;
     blocking(move || saras_file_service::ops::delete(&resolved, to_trash)).await
 }

@@ -1,0 +1,45 @@
+/**
+ * IPC contract between the Rust back-end and the TypeScript front-ends.
+ * Everything under `generated/` is produced by ts-rs from the Rust types
+ * (`pnpm gen:types`); do not edit it by hand.
+ */
+export type { Bootstrap } from "./generated/Bootstrap";
+export type { ChangeBatch } from "./generated/ChangeBatch";
+export type { CommandError } from "./generated/CommandError";
+export type { DirEntry } from "./generated/DirEntry";
+export type { DroppedPath } from "./generated/DroppedPath";
+export type { EntryKind } from "./generated/EntryKind";
+export type { ErrorKind } from "./generated/ErrorKind";
+export type { FileIndex } from "./generated/FileIndex";
+export type { FileStamp } from "./generated/FileStamp";
+export type { LineEnding } from "./generated/LineEnding";
+export type { RecentKind } from "./generated/RecentKind";
+export type { RecentPath } from "./generated/RecentPath";
+export type { RecoveryEntry } from "./generated/RecoveryEntry";
+export type { TextDocument } from "./generated/TextDocument";
+export type { TextEncoding } from "./generated/TextEncoding";
+export type { WorkspaceInfo } from "./generated/WorkspaceInfo";
+export type { WriteRequest } from "./generated/WriteRequest";
+
+import type { TextEncoding } from "./generated/TextEncoding";
+import type { LineEnding } from "./generated/LineEnding";
+
+export const ENCODING_LABELS: Record<TextEncoding, string> = {
+  utf8: "UTF-8",
+  utf16le: "UTF-16 LE",
+  utf16be: "UTF-16 BE",
+  windows1252: "Windows-1252",
+  "shift-jis": "Shift_JIS",
+  "euc-jp": "EUC-JP",
+  gbk: "GBK",
+  big5: "Big5",
+  "euc-kr": "EUC-KR",
+  windows1251: "Windows-1251",
+  "koi8-r": "KOI8-R",
+};
+
+export const LINE_ENDING_LABELS: Record<LineEnding, string> = {
+  lf: "LF",
+  crlf: "CRLF",
+  cr: "CR",
+};

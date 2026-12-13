@@ -10,11 +10,17 @@ use tauri_plugin_dialog::DialogExt;
 /// Native "Open File" dialog. Chosen files are granted and returned.
 #[tauri::command]
 pub async fn open_file_dialog(app: AppHandle) -> CmdResult<Vec<String>> {
-    let picked = app.dialog().file().set_title("Open File").blocking_pick_files();
+    let picked = app
+        .dialog()
+        .file()
+        .set_title("Open File")
+        .blocking_pick_files();
     let state = app.state::<AppState>();
     let mut out = Vec::new();
     for fp in picked.unwrap_or_default() {
-        let path = fp.into_path().map_err(|e| CoreError::InvalidPath(e.to_string()))?;
+        let path = fp
+            .into_path()
+            .map_err(|e| CoreError::InvalidPath(e.to_string()))?;
         out.push(state.grant_file(&path)?.to_string_lossy().into_owned());
     }
     Ok(out)
@@ -32,11 +38,18 @@ pub async fn save_as_dialog(
     if let Some(name) = suggested_name.filter(|n| !n.is_empty() && n.len() < 256) {
         dialog = dialog.set_file_name(name);
     }
-    if let Some(dir) = directory.map(PathBuf::from).filter(|d| d.is_absolute() && d.is_dir()) {
+    if let Some(dir) = directory
+        .map(PathBuf::from)
+        .filter(|d| d.is_absolute() && d.is_dir())
+    {
         dialog = dialog.set_directory(dir);
     }
-    let Some(fp) = dialog.blocking_save_file() else { return Ok(None) };
-    let path = fp.into_path().map_err(|e| CoreError::InvalidPath(e.to_string()))?;
+    let Some(fp) = dialog.blocking_save_file() else {
+        return Ok(None);
+    };
+    let path = fp
+        .into_path()
+        .map_err(|e| CoreError::InvalidPath(e.to_string()))?;
     let granted = app.state::<AppState>().grant_file(&path)?;
     Ok(Some(granted.to_string_lossy().into_owned()))
 }
@@ -49,7 +62,10 @@ pub async fn read_text_file(
     max_bytes: Option<u64>,
 ) -> CmdResult<TextDocument> {
     let resolved = state.resolve(&path)?;
-    let mut opts = ReadOptions { force_encoding: encoding, ..ReadOptions::default() };
+    let mut opts = ReadOptions {
+        force_encoding: encoding,
+        ..ReadOptions::default()
+    };
     if let Some(max) = max_bytes {
         opts.max_bytes = max.min(opts.max_bytes * 8);
     }

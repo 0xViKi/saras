@@ -1,0 +1,124 @@
+/**
+ * Application start-up and window lifecycle wiring. Kept out of React so
+ * the order of steps is explicit.
+ */
+import { getCurrentWebview } from "@tauri-apps/api/webview";
+import { getCurrentWindow } from "@tauri-apps/api/window";
+import { installKeyboard } from "./commands/keyboard";
+import { registerAppCommands } from "./commands/appCommands";
+import {
+  checkDocsOnDisk,
+  docTitle,
+  flushAllRecovery,
+  handleDiskChanges,
+  openFile,
+  saveAll,
+  saveDoc,
+  useDocs,
+} from "./documents";
+import { ipc } from "./ipc/client";
+import { onOpenPaths, onWorkspaceChanged } from "./ipc/events";
+import { setPlatformFromOs } from "./lib/platform";
+import { initSettings, flushSettings, getSetting } from "./settings/store";
+import { useLayout } from "./state/layout";
+import { restoreSession, saveSessionNow, watchSession } from "./state/session";
+import { ask, toast } from "./state/ui";
+import { handleTreeChanges, openGrantedFolder, refreshRecents, useWorkspace } from "./state/workspace";
+
+/** Load settings first (so the first paint uses the right theme), then
+ *  return a function that restores the session in the background. */
+export async function bootstrap(): Promise<() => Promise<void>> {
+  const boot = await ipc.bootstrap();
+  setPlatformFromOs(boot.platform);
+  const rejected = initSettings(boot.settings);
+  useWorkspace.setState({ recentFolders: boot.recentFolders, recentFiles: boot.recentFiles });
+  registerAppCommands();
+  installKeyboard();
+
+  return async () => {
+    if (rejected.length) toast("warning", "Some settings were invalid and were reset", rejected.join(", "));
+    await restoreSession(boot);
+    const zoom = useLayout.getState().zoom;
+    if (zoom !== 1) void getCurrentWebview().setZoom(zoom);
+    watchSession();
+    await wireWindow();
+    // Marks the end of start-up, for end-to-end tests and timing.
+    document.body.dataset.ready = "true";
+    performance.mark("saras:ready");
+  };
+}
+
+async function wireWindow(): Promise<void> {
+  await onWorkspaceChanged((batch) => {
+    handleTreeChanges(batch.paths, batch.rescan);
+    handleDiskChanges(batch.paths, batch.rescan);
+  });
+  await onOpenPaths(async (paths) => {
+    for (const p of paths) {
+      if (p.isDirectory) await openGrantedFolder(p.path);
+      else await openFile(p.path);
+    }
+    void refreshRecents();
+  });
+
+  const win = getCurrentWindow();
+
+  // Files edited outside Saras while it was in the background.
+  await win.onFocusChanged(({ payload: focused }) => {
+    if (focused) {
+      void checkDocsOnDisk();
+    } else if (getSetting("files.autoSave") === "onFocusChange") {
+      const { docs } = useDocs.getState();
+      for (const d of Object.values(docs)) if (d.dirty && d.path && !d.conflict) void saveDoc(d.id, { quiet: true });
+    }
+  });
+
+  await win.onCloseRequested(async (event) => {
+    const dirty = Object.values(useDocs.getState().docs).filter((d) => d.dirty);
+    if (!getSetting("files.hotExit") && dirty.length > 0) {
+      const names = dirty.slice(0, 5).map(docTitle).join(", ") + (dirty.length > 5 ? "…" : "");
+      const choice = await ask({
+        title: "Unsaved changes",
+        message: `Save changes to ${dirty.length} document${dirty.length > 1 ? "s" : ""} before quitting?`,
+        detail: names,
+        buttons: [
+          { value: "save", label: "Save All", variant: "primary" },
+          { value: "discard", label: "Don't Save", variant: "danger" },
+          { value: "cancel", label: "Cancel", variant: "ghost" },
+        ],
+        cancelValue: "cancel",
+      });
+      if (choice === "cancel") {
+        event.preventDefault();
+        return;
+      }
+      if (choice === "save") {
+        await saveAll();
+        if (Object.values(useDocs.getState().docs).some((d) => d.dirty)) {
+          event.preventDefault();
+          return;
+        }
+      } else {
+        await Promise.all(dirty.map((d) => ipc.deleteRecovery(d.id).catch(() => {})));
+        await saveSessionNow();
+        flushSettings();
+        return;
+      }
+    }
+    await flushAllRecovery();
+    await saveSessionNow();
+    flushSettings();
+  });
+
+  // Window title: "file ● — folder — Saras".
+  const updateTitle = () => {
+    const { docs, activeId } = useDocs.getState();
+    const doc = activeId ? docs[activeId] : undefined;
+    const folder = useWorkspace.getState().name;
+    const parts = [doc ? `${docTitle(doc)}${doc.dirty ? " ●" : ""}` : null, folder, "Saras"].filter(Boolean);
+    void win.setTitle(parts.join(" — "));
+  };
+  updateTitle();
+  useDocs.subscribe(updateTitle);
+  useWorkspace.subscribe((s, p) => s.name !== p.name && updateTitle());
+}

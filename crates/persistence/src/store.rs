@@ -71,8 +71,10 @@ impl Store {
             std::fs::create_dir_all(dir).map_err(|e| CoreError::io(dir, e))?;
         }
         let conn = Connection::open(path).map_err(db)?;
-        conn.pragma_update(None, "journal_mode", "WAL").map_err(db)?;
-        conn.pragma_update(None, "synchronous", "NORMAL").map_err(db)?;
+        conn.pragma_update(None, "journal_mode", "WAL")
+            .map_err(db)?;
+        conn.pragma_update(None, "synchronous", "NORMAL")
+            .map_err(db)?;
         Self::init(conn)
     }
 
@@ -82,17 +84,24 @@ impl Store {
 
     fn init(mut conn: Connection) -> CoreResult<Self> {
         conn.pragma_update(None, "foreign_keys", true).map_err(db)?;
-        conn.busy_timeout(std::time::Duration::from_secs(5)).map_err(db)?;
+        conn.busy_timeout(std::time::Duration::from_secs(5))
+            .map_err(db)?;
         migrate::migrate(&mut conn).map_err(db)?;
-        Ok(Self { conn: Mutex::new(conn) })
+        Ok(Self {
+            conn: Mutex::new(conn),
+        })
     }
 
     fn conn(&self) -> CoreResult<MutexGuard<'_, Connection>> {
-        self.conn.lock().map_err(|_| CoreError::Internal("database lock poisoned".into()))
+        self.conn
+            .lock()
+            .map_err(|_| CoreError::Internal("database lock poisoned".into()))
     }
 
     pub fn schema_version(&self) -> CoreResult<usize> {
-        self.conn()?.pragma_query_value(None, "user_version", |r| r.get(0)).map_err(db)
+        self.conn()?
+            .pragma_query_value(None, "user_version", |r| r.get(0))
+            .map_err(db)
     }
 
     // ---- settings ---------------------------------------------------------
@@ -100,7 +109,9 @@ impl Store {
     pub fn settings(&self, scope: &str) -> CoreResult<Option<Value>> {
         let json: Option<String> = self
             .conn()?
-            .query_row("SELECT json FROM settings WHERE scope = ?1", [scope], |r| r.get(0))
+            .query_row("SELECT json FROM settings WHERE scope = ?1", [scope], |r| {
+                r.get(0)
+            })
             .optional()
             .map_err(db)?;
         json.map(|j| parse_json(&j)).transpose()
@@ -125,7 +136,9 @@ impl Store {
         // Strictly increasing, so two opens in the same millisecond still
         // order correctly.
         let latest: Option<i64> = conn
-            .query_row("SELECT MAX(last_opened) FROM recent_paths", [], |r| r.get(0))
+            .query_row("SELECT MAX(last_opened) FROM recent_paths", [], |r| {
+                r.get(0)
+            })
             .map_err(db)?;
         let stamp = now_ms().max(latest.map_or(0, |l| l + 1));
         conn.execute(
@@ -152,15 +165,24 @@ impl Store {
             )
             .map_err(db)?;
         let rows = stmt
-            .query_map(params![kind.as_str(), i64::try_from(limit).unwrap_or(i64::MAX)], |r| {
-                Ok(RecentPath { path: r.get(0)?, kind, last_opened: r.get(1)? })
-            })
+            .query_map(
+                params![kind.as_str(), i64::try_from(limit).unwrap_or(i64::MAX)],
+                |r| {
+                    Ok(RecentPath {
+                        path: r.get(0)?,
+                        kind,
+                        last_opened: r.get(1)?,
+                    })
+                },
+            )
             .map_err(db)?;
         rows.collect::<Result<_, _>>().map_err(db)
     }
 
     pub fn remove_recent(&self, path: &str) -> CoreResult<()> {
-        self.conn()?.execute("DELETE FROM recent_paths WHERE path = ?1", [path]).map_err(db)?;
+        self.conn()?
+            .execute("DELETE FROM recent_paths WHERE path = ?1", [path])
+            .map_err(db)?;
         Ok(())
     }
 
@@ -233,13 +255,21 @@ impl Store {
             let (doc_id, path, content, meta, updated_at) = row.map_err(db)?;
             // A corrupt metadata blob must not lose the content itself.
             let meta = parse_json(&meta).unwrap_or(Value::Object(Default::default()));
-            out.push(RecoveryEntry { doc_id, path, content, meta, updated_at });
+            out.push(RecoveryEntry {
+                doc_id,
+                path,
+                content,
+                meta,
+                updated_at,
+            });
         }
         Ok(out)
     }
 
     pub fn delete_recovery(&self, doc_id: &str) -> CoreResult<()> {
-        self.conn()?.execute("DELETE FROM recovery WHERE doc_id = ?1", [doc_id]).map_err(db)?;
+        self.conn()?
+            .execute("DELETE FROM recovery WHERE doc_id = ?1", [doc_id])
+            .map_err(db)?;
         Ok(())
     }
 }
@@ -254,11 +284,15 @@ fn parse_json(s: &str) -> CoreResult<Value> {
 
 fn checked_object(value: &Value, limit: usize, what: &str) -> CoreResult<String> {
     if !value.is_object() {
-        return Err(CoreError::InvalidInput(format!("{what} must be a JSON object")));
+        return Err(CoreError::InvalidInput(format!(
+            "{what} must be a JSON object"
+        )));
     }
     let json = value.to_string();
     if json.len() > limit {
-        return Err(CoreError::InvalidInput(format!("{what} exceeds {limit} bytes")));
+        return Err(CoreError::InvalidInput(format!(
+            "{what} exceeds {limit} bytes"
+        )));
     }
     Ok(json)
 }
@@ -285,7 +319,10 @@ mod tests {
     fn reopening_a_file_database_keeps_data() {
         let d = tempfile::tempdir().unwrap();
         let p = d.path().join("nested/saras.db");
-        Store::open(&p).unwrap().put_settings("global", &json!({"theme": "dark"})).unwrap();
+        Store::open(&p)
+            .unwrap()
+            .put_settings("global", &json!({"theme": "dark"}))
+            .unwrap();
         let s = Store::open(&p).unwrap();
         assert_eq!(s.settings("global").unwrap().unwrap()["theme"], "dark");
     }

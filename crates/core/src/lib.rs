@@ -7,8 +7,8 @@
 //! hand-maintained.
 
 pub mod error;
-pub mod text;
 pub mod fs;
+pub mod text;
 
 pub use error::{CoreError, CoreResult, ErrorKind};
 pub use fs::{DirEntry, EntryKind, FileStamp};

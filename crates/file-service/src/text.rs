@@ -26,7 +26,10 @@ pub struct ReadOptions {
 
 impl Default for ReadOptions {
     fn default() -> Self {
-        Self { max_bytes: DEFAULT_MAX_BYTES, force_encoding: None }
+        Self {
+            max_bytes: DEFAULT_MAX_BYTES,
+            force_encoding: None,
+        }
     }
 }
 
@@ -53,7 +56,10 @@ pub struct TextDocument {
 pub fn read_text(path: &Path, opts: ReadOptions) -> CoreResult<TextDocument> {
     let meta = std::fs::metadata(path).map_err(|e| CoreError::io(path, e))?;
     if meta.is_dir() {
-        return Err(CoreError::InvalidPath(format!("{} is a directory", path.display())));
+        return Err(CoreError::InvalidPath(format!(
+            "{} is a directory",
+            path.display()
+        )));
     }
     if meta.len() > opts.max_bytes {
         return Err(CoreError::TooLarge {
@@ -66,7 +72,11 @@ pub fn read_text(path: &Path, opts: ReadOptions) -> CoreResult<TextDocument> {
     let detected = match opts.force_encoding {
         Some(encoding) => {
             let auto = detect::detect_encoding(&bytes);
-            let bom_len = if auto.encoding == encoding { auto.bom_len } else { 0 };
+            let bom_len = if auto.encoding == encoding {
+                auto.bom_len
+            } else {
+                0
+            };
             Detected { encoding, bom_len }
         }
         None => detect::detect_encoding(&bytes),
@@ -90,8 +100,7 @@ pub fn read_text(path: &Path, opts: ReadOptions) -> CoreResult<TextDocument> {
 }
 
 fn decode(bytes: &[u8], encoding: TextEncoding) -> (String, bool) {
-    let (text, had_errors) =
-        detect::to_encoding_rs(encoding).decode_without_bom_handling(bytes);
+    let (text, had_errors) = detect::to_encoding_rs(encoding).decode_without_bom_handling(bytes);
     (text.into_owned(), had_errors)
 }
 
@@ -167,7 +176,9 @@ pub fn encode(
         legacy => {
             let (bytes, _, unmappable) = detect::to_encoding_rs(legacy).encode(&text);
             if unmappable {
-                return Err(CoreError::Unencodable { encoding: legacy.label().to_string() });
+                return Err(CoreError::Unencodable {
+                    encoding: legacy.label().to_string(),
+                });
             }
             out.extend_from_slice(&bytes);
         }
@@ -196,7 +207,12 @@ mod tests {
             overwrite: false,
         };
         write_text(&p, &req).unwrap();
-        assert_eq!(fs::read(&p).unwrap(), bytes, "round trip changed {:?}", doc.encoding);
+        assert_eq!(
+            fs::read(&p).unwrap(),
+            bytes,
+            "round trip changed {:?}",
+            doc.encoding
+        );
     }
 
     #[test]
@@ -227,8 +243,14 @@ mod tests {
         let d = tempfile::tempdir().unwrap();
         let p = d.path().join("bin");
         fs::write(&p, b"\x89PNG\0\0").unwrap();
-        assert_eq!(read_text(&p, ReadOptions::default()).unwrap_err().kind(), ErrorKind::Binary);
-        let opts = ReadOptions { max_bytes: 3, force_encoding: None };
+        assert_eq!(
+            read_text(&p, ReadOptions::default()).unwrap_err().kind(),
+            ErrorKind::Binary
+        );
+        let opts = ReadOptions {
+            max_bytes: 3,
+            force_encoding: None,
+        };
         fs::write(&p, b"abcd").unwrap();
         assert_eq!(read_text(&p, opts).unwrap_err().kind(), ErrorKind::TooLarge);
     }
@@ -238,7 +260,10 @@ mod tests {
         let d = tempfile::tempdir().unwrap();
         let p = d.path().join("f");
         fs::write(&p, b"ok \xFF\xFE bad").unwrap();
-        let opts = ReadOptions { force_encoding: Some(TextEncoding::Utf8), ..Default::default() };
+        let opts = ReadOptions {
+            force_encoding: Some(TextEncoding::Utf8),
+            ..Default::default()
+        };
         assert!(read_text(&p, opts).unwrap().lossy);
     }
 
@@ -257,7 +282,10 @@ mod tests {
             expected: Some(doc.stamp),
             overwrite: false,
         };
-        assert_eq!(write_text(&p, &req).unwrap_err().kind(), ErrorKind::Conflict);
+        assert_eq!(
+            write_text(&p, &req).unwrap_err().kind(),
+            ErrorKind::Conflict
+        );
         assert_eq!(fs::read(&p).unwrap(), b"changed elsewhere");
         req.overwrite = true;
         write_text(&p, &req).unwrap();
@@ -266,7 +294,12 @@ mod tests {
 
     #[test]
     fn refuses_unencodable_text() {
-        let err = encode("snowman ☃", TextEncoding::Windows1252, false, LineEnding::Lf);
+        let err = encode(
+            "snowman ☃",
+            TextEncoding::Windows1252,
+            false,
+            LineEnding::Lf,
+        );
         assert_eq!(err.unwrap_err().kind(), ErrorKind::Unencodable);
     }
 }

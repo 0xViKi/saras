@@ -14,12 +14,18 @@ pub struct CommandError {
 
 impl From<CoreError> for CommandError {
     fn from(e: CoreError) -> Self {
-        if matches!(e.kind(), ErrorKind::Internal | ErrorKind::Database | ErrorKind::Io) {
+        if matches!(
+            e.kind(),
+            ErrorKind::Internal | ErrorKind::Database | ErrorKind::Io
+        ) {
             tracing::error!(error = %e, "command failed");
         } else {
             tracing::debug!(error = %e, "command refused");
         }
-        Self { kind: e.kind(), message: e.to_string() }
+        Self {
+            kind: e.kind(),
+            message: e.to_string(),
+        }
     }
 }
 

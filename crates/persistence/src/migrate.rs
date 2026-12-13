@@ -8,7 +8,11 @@ const MIGRATIONS: &[&str] = &[include_str!("migrations/0001_initial.sql")];
 pub fn migrate(conn: &mut Connection) -> rusqlite::Result<()> {
     let current: usize = conn.pragma_query_value(None, "user_version", |r| r.get(0))?;
     if current > MIGRATIONS.len() {
-        tracing::warn!(current, known = MIGRATIONS.len(), "database is newer than this build");
+        tracing::warn!(
+            current,
+            known = MIGRATIONS.len(),
+            "database is newer than this build"
+        );
         return Ok(());
     }
     for (i, sql) in MIGRATIONS.iter().enumerate().skip(current) {

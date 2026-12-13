@@ -89,8 +89,17 @@ mod tests {
 
     #[test]
     fn encodings_serialize_kebab_case() {
-        assert_eq!(serde_json::to_string(&TextEncoding::Utf16le).unwrap(), "\"utf16le\"");
-        assert_eq!(serde_json::to_string(&TextEncoding::ShiftJis).unwrap(), "\"shift-jis\"");
-        assert_eq!(serde_json::to_string(&LineEnding::Crlf).unwrap(), "\"crlf\"");
+        assert_eq!(
+            serde_json::to_string(&TextEncoding::Utf16le).unwrap(),
+            "\"utf16le\""
+        );
+        assert_eq!(
+            serde_json::to_string(&TextEncoding::ShiftJis).unwrap(),
+            "\"shift-jis\""
+        );
+        assert_eq!(
+            serde_json::to_string(&LineEnding::Crlf).unwrap(),
+            "\"crlf\""
+        );
     }
 }

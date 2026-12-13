@@ -29,7 +29,10 @@ impl AccessRegistry {
     pub fn grant_root(&self, path: &Path) -> CoreResult<PathBuf> {
         let canonical = canonicalize_existing(path)?;
         if !canonical.is_dir() {
-            return Err(CoreError::InvalidPath(format!("{} is not a directory", path.display())));
+            return Err(CoreError::InvalidPath(format!(
+                "{} is not a directory",
+                path.display()
+            )));
         }
         let mut roots = self.roots.write().map_err(poisoned)?;
         if !roots.contains(&canonical) {
@@ -40,14 +43,20 @@ impl AccessRegistry {
 
     pub fn revoke_root(&self, path: &Path) -> CoreResult<()> {
         let canonical = canonicalize_lenient(path)?;
-        self.roots.write().map_err(poisoned)?.retain(|r| r != &canonical);
+        self.roots
+            .write()
+            .map_err(poisoned)?
+            .retain(|r| r != &canonical);
         Ok(())
     }
 
     /// Grant access to one file, which need not exist yet (Save As).
     pub fn grant_file(&self, path: &Path) -> CoreResult<PathBuf> {
         let canonical = canonicalize_lenient(path)?;
-        self.files.write().map_err(poisoned)?.insert(canonical.clone());
+        self.files
+            .write()
+            .map_err(poisoned)?
+            .insert(canonical.clone());
         Ok(canonical)
     }
 
@@ -83,7 +92,12 @@ impl AccessRegistry {
         if self.files.read().map_err(poisoned)?.contains(path) {
             return Ok(true);
         }
-        Ok(self.roots.read().map_err(poisoned)?.iter().any(|r| path.starts_with(r)))
+        Ok(self
+            .roots
+            .read()
+            .map_err(poisoned)?
+            .iter()
+            .any(|r| path.starts_with(r)))
     }
 }
 
@@ -100,7 +114,9 @@ fn validate_raw(raw: &str) -> CoreResult<PathBuf> {
     }
     let path = PathBuf::from(raw);
     if !path.is_absolute() {
-        return Err(CoreError::InvalidPath(format!("{raw} is not an absolute path")));
+        return Err(CoreError::InvalidPath(format!(
+            "{raw} is not an absolute path"
+        )));
     }
     Ok(path)
 }
@@ -117,7 +133,12 @@ pub fn canonicalize_lenient(path: &Path) -> CoreResult<PathBuf> {
     }
     let name = match path.components().next_back() {
         Some(Component::Normal(name)) => name.to_owned(),
-        _ => return Err(CoreError::InvalidPath(format!("{} has no file name", path.display()))),
+        _ => {
+            return Err(CoreError::InvalidPath(format!(
+                "{} has no file name",
+                path.display()
+            )))
+        }
     };
     let parent = path
         .parent()
@@ -144,22 +165,35 @@ mod tests {
     #[test]
     fn allows_paths_inside_root() {
         let (_d, reg, root) = setup();
-        assert!(reg.resolve(root.join("sub/a.txt").to_str().unwrap()).is_ok());
-        assert!(reg.resolve(root.join("sub/new.txt").to_str().unwrap()).is_ok());
+        assert!(reg
+            .resolve(root.join("sub/a.txt").to_str().unwrap())
+            .is_ok());
+        assert!(reg
+            .resolve(root.join("sub/new.txt").to_str().unwrap())
+            .is_ok());
     }
 
     #[test]
     fn refuses_traversal_out_of_root() {
         let (_d, reg, root) = setup();
         let sneaky = format!("{}/sub/../../secret.txt", root.display());
-        assert_eq!(reg.resolve(&sneaky).unwrap_err().kind(), ErrorKind::AccessNotGranted);
+        assert_eq!(
+            reg.resolve(&sneaky).unwrap_err().kind(),
+            ErrorKind::AccessNotGranted
+        );
     }
 
     #[test]
     fn refuses_relative_and_nul_paths() {
         let (_d, reg, _root) = setup();
-        assert_eq!(reg.resolve("sub/a.txt").unwrap_err().kind(), ErrorKind::InvalidPath);
-        assert_eq!(reg.resolve("/tmp/a\0b").unwrap_err().kind(), ErrorKind::InvalidPath);
+        assert_eq!(
+            reg.resolve("sub/a.txt").unwrap_err().kind(),
+            ErrorKind::InvalidPath
+        );
+        assert_eq!(
+            reg.resolve("/tmp/a\0b").unwrap_err().kind(),
+            ErrorKind::InvalidPath
+        );
         assert_eq!(reg.resolve("").unwrap_err().kind(), ErrorKind::InvalidPath);
     }
 
@@ -178,7 +212,9 @@ mod tests {
     fn root_itself_cannot_be_mutated() {
         let (_d, reg, root) = setup();
         assert!(reg.resolve_inside_root(root.to_str().unwrap()).is_err());
-        assert!(reg.resolve_inside_root(root.join("sub").to_str().unwrap()).is_ok());
+        assert!(reg
+            .resolve_inside_root(root.join("sub").to_str().unwrap())
+            .is_ok());
     }
 
     #[cfg(unix)]
@@ -193,6 +229,8 @@ mod tests {
     fn revoke_removes_root() {
         let (_d, reg, root) = setup();
         reg.revoke_root(&root).unwrap();
-        assert!(reg.resolve(root.join("sub/a.txt").to_str().unwrap()).is_err());
+        assert!(reg
+            .resolve(root.join("sub/a.txt").to_str().unwrap())
+            .is_err());
     }
 }

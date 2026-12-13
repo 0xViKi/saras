@@ -26,14 +26,21 @@ pub fn write_atomic(path: &Path, bytes: &[u8]) -> CoreResult<FileStamp> {
     let existing = fs::metadata(&target).ok();
     if let Some(meta) = &existing {
         if meta.is_dir() {
-            return Err(CoreError::InvalidPath(format!("{} is a directory", target.display())));
+            return Err(CoreError::InvalidPath(format!(
+                "{} is a directory",
+                target.display()
+            )));
         }
         if meta.permissions().readonly() {
             return Err(CoreError::PermissionDenied(target));
         }
     }
 
-    let mut tmp = match tempfile::Builder::new().prefix(".saras-").suffix(".tmp").tempfile_in(dir) {
+    let mut tmp = match tempfile::Builder::new()
+        .prefix(".saras-")
+        .suffix(".tmp")
+        .tempfile_in(dir)
+    {
         Ok(tmp) => tmp,
         Err(e) if e.kind() == std::io::ErrorKind::PermissionDenied && existing.is_some() => {
             tracing::warn!(path = %target.display(), "directory not writable; rewriting in place");
@@ -42,12 +49,17 @@ pub fn write_atomic(path: &Path, bytes: &[u8]) -> CoreResult<FileStamp> {
         Err(e) => return Err(CoreError::io(dir, e)),
     };
     let tmp_path = tmp.path().to_path_buf();
-    tmp.write_all(bytes).map_err(|e| CoreError::io(&tmp_path, e))?;
-    tmp.as_file().sync_all().map_err(|e| CoreError::io(&tmp_path, e))?;
+    tmp.write_all(bytes)
+        .map_err(|e| CoreError::io(&tmp_path, e))?;
+    tmp.as_file()
+        .sync_all()
+        .map_err(|e| CoreError::io(&tmp_path, e))?;
     if let Some(meta) = &existing {
-        fs::set_permissions(&tmp_path, meta.permissions()).map_err(|e| CoreError::io(&tmp_path, e))?;
+        fs::set_permissions(&tmp_path, meta.permissions())
+            .map_err(|e| CoreError::io(&tmp_path, e))?;
     }
-    tmp.persist(&target).map_err(|e| CoreError::io(&target, e.error))?;
+    tmp.persist(&target)
+        .map_err(|e| CoreError::io(&target, e.error))?;
     sync_dir(dir);
     crate::stamp(&target)
 }
@@ -106,9 +118,15 @@ mod tests {
         std::os::unix::fs::symlink(&real, &link).unwrap();
 
         write_atomic(&link, b"new").unwrap();
-        assert!(fs::symlink_metadata(&link).unwrap().file_type().is_symlink());
+        assert!(fs::symlink_metadata(&link)
+            .unwrap()
+            .file_type()
+            .is_symlink());
         assert_eq!(fs::read(&real).unwrap(), b"new");
-        assert_eq!(fs::metadata(&real).unwrap().permissions().mode() & 0o777, 0o750);
+        assert_eq!(
+            fs::metadata(&real).unwrap().permissions().mode() & 0o777,
+            0o750
+        );
     }
 
     #[test]
@@ -119,7 +137,10 @@ mod tests {
         let mut perms = fs::metadata(&p).unwrap().permissions();
         perms.set_readonly(true);
         fs::set_permissions(&p, perms).unwrap();
-        assert!(matches!(write_atomic(&p, b"y"), Err(CoreError::PermissionDenied(_))));
+        assert!(matches!(
+            write_atomic(&p, b"y"),
+            Err(CoreError::PermissionDenied(_))
+        ));
         assert!(write_atomic(d.path(), b"y").is_err());
     }
 }

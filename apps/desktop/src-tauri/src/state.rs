@@ -6,6 +6,15 @@ use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 
+/// A file or folder dropped on the window, already granted.
+#[derive(Debug, Clone, serde::Serialize, ts_rs::TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub struct DroppedPath {
+    pub path: String,
+    pub is_directory: bool,
+}
+
 pub struct AppState {
     pub access: AccessRegistry,
     pub store: Arc<Store>,
@@ -61,28 +70,37 @@ impl AppState {
     /// Grant a user-chosen file and remember it.
     pub fn grant_file(&self, path: &Path) -> CoreResult<PathBuf> {
         let canonical = self.access.grant_file(path)?;
-        self.store.touch_recent(&canonical.to_string_lossy(), RecentKind::File)?;
+        self.store
+            .touch_recent(&canonical.to_string_lossy(), RecentKind::File)?;
         Ok(canonical)
     }
 
     /// Grant a user-chosen folder and remember it.
     pub fn grant_folder(&self, path: &Path) -> CoreResult<PathBuf> {
         let canonical = self.access.grant_root(path)?;
-        self.store.touch_recent(&canonical.to_string_lossy(), RecentKind::Folder)?;
+        self.store
+            .touch_recent(&canonical.to_string_lossy(), RecentKind::Folder)?;
         Ok(canonical)
     }
 
-    pub fn grant_dropped(&self, paths: &[PathBuf]) -> Vec<String> {
+    pub fn grant_dropped(&self, paths: &[PathBuf]) -> Vec<DroppedPath> {
         paths
             .iter()
             .filter_map(|p| {
-                let granted =
-                    if p.is_dir() { self.grant_folder(p) } else { self.grant_file(p) };
+                let is_directory = p.is_dir();
+                let granted = if is_directory {
+                    self.grant_folder(p)
+                } else {
+                    self.grant_file(p)
+                };
                 granted
                     .map_err(|e| tracing::warn!(path = %p.display(), error = %e, "drop refused"))
                     .ok()
+                    .map(|path| DroppedPath {
+                        path: path.to_string_lossy().into_owned(),
+                        is_directory,
+                    })
             })
-            .map(|p| p.to_string_lossy().into_owned())
             .collect()
     }
 
@@ -99,7 +117,10 @@ impl AppState {
     }
 
     pub fn is_watching(&self, root: &Path) -> bool {
-        self.watchers.lock().map(|w| w.contains_key(root)).unwrap_or(false)
+        self.watchers
+            .lock()
+            .map(|w| w.contains_key(root))
+            .unwrap_or(false)
     }
 }
 
@@ -119,16 +140,24 @@ mod tests {
         let store = Store::open_in_memory().unwrap();
         {
             let first_run = AppState::with_store(Store::open_in_memory().unwrap());
-            assert!(first_run.resolve(ws.join("a.txt").to_str().unwrap()).is_err());
+            assert!(first_run
+                .resolve(ws.join("a.txt").to_str().unwrap())
+                .is_err());
         }
         let canonical_ws = dunce::canonicalize(&ws).unwrap();
         let canonical_lone = dunce::canonicalize(d.path().join("lone.txt")).unwrap();
-        store.touch_recent(&canonical_ws.to_string_lossy(), RecentKind::Folder).unwrap();
-        store.touch_recent(&canonical_lone.to_string_lossy(), RecentKind::File).unwrap();
+        store
+            .touch_recent(&canonical_ws.to_string_lossy(), RecentKind::Folder)
+            .unwrap();
+        store
+            .touch_recent(&canonical_lone.to_string_lossy(), RecentKind::File)
+            .unwrap();
 
         let state = AppState::with_store(store);
         assert!(state.resolve(ws.join("a.txt").to_str().unwrap()).is_ok());
-        assert!(state.resolve(d.path().join("lone.txt").to_str().unwrap()).is_ok());
+        assert!(state
+            .resolve(d.path().join("lone.txt").to_str().unwrap())
+            .is_ok());
         let other = d.path().join("other.txt");
         assert_eq!(
             state.resolve(other.to_str().unwrap()).unwrap_err().kind(),

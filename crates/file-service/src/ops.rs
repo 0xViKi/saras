@@ -19,7 +19,9 @@ pub fn list_dir(dir: &Path) -> CoreResult<Vec<DirEntry>> {
         };
         let path = entry.path();
         let name = entry.file_name().to_string_lossy().into_owned();
-        let Ok(link_meta) = entry.metadata() else { continue };
+        let Ok(link_meta) = entry.metadata() else {
+            continue;
+        };
         let kind = if link_meta.file_type().is_symlink() {
             // Classify a symlink by what it points to, so linked folders
             // expand like folders. Broken links stay `Symlink`.
@@ -36,7 +38,11 @@ pub fn list_dir(dir: &Path) -> CoreResult<Vec<DirEntry>> {
         out.push(DirEntry {
             hidden: is_hidden(&name, &link_meta),
             path: path.to_string_lossy().into_owned(),
-            size: if kind == EntryKind::File { link_meta.len() } else { 0 },
+            size: if kind == EntryKind::File {
+                link_meta.len()
+            } else {
+                0
+            },
             name,
             kind,
         });
@@ -44,7 +50,9 @@ pub fn list_dir(dir: &Path) -> CoreResult<Vec<DirEntry>> {
     out.sort_by(|a, b| {
         let dir_a = a.kind == EntryKind::Directory;
         let dir_b = b.kind == EntryKind::Directory;
-        dir_b.cmp(&dir_a).then_with(|| natural_cmp(&a.name, &b.name))
+        dir_b
+            .cmp(&dir_a)
+            .then_with(|| natural_cmp(&a.name, &b.name))
     });
     Ok(out)
 }
@@ -128,7 +136,9 @@ pub fn rename(from: &Path, to: &Path) -> CoreResult<()> {
         return Err(CoreError::NotFound(from.to_path_buf()));
     }
     if to.starts_with(from) && to != from {
-        return Err(CoreError::InvalidInput("cannot move a folder into itself".into()));
+        return Err(CoreError::InvalidInput(
+            "cannot move a folder into itself".into(),
+        ));
     }
     // A case-only rename on a case-insensitive filesystem reports that the
     // destination exists, but it is the same file.
@@ -166,21 +176,32 @@ fn validate_name(path: &Path) -> CoreResult<()> {
         .ok_or_else(|| CoreError::InvalidPath("missing or non-UTF-8 file name".into()))?;
     let trimmed = name.trim();
     if trimmed.is_empty() || trimmed == "." || trimmed == ".." {
-        return Err(CoreError::InvalidPath(format!("'{name}' is not a valid name")));
+        return Err(CoreError::InvalidPath(format!(
+            "'{name}' is not a valid name"
+        )));
     }
-    if let Some(c) = name.chars().find(|c| r#"<>:"/\|?*"#.contains(*c) || c.is_control()) {
-        return Err(CoreError::InvalidPath(format!("'{name}' contains the character {c:?}")));
+    if let Some(c) = name
+        .chars()
+        .find(|c| r#"<>:"/\|?*"#.contains(*c) || c.is_control())
+    {
+        return Err(CoreError::InvalidPath(format!(
+            "'{name}' contains the character {c:?}"
+        )));
     }
     if name.ends_with(['.', ' ']) {
-        return Err(CoreError::InvalidPath(format!("'{name}' ends with a dot or space")));
+        return Err(CoreError::InvalidPath(format!(
+            "'{name}' ends with a dot or space"
+        )));
     }
     let stem = name.split('.').next().unwrap_or("").to_ascii_uppercase();
     const RESERVED: [&str; 22] = [
-        "CON", "PRN", "AUX", "NUL", "COM1", "COM2", "COM3", "COM4", "COM5", "COM6", "COM7",
-        "COM8", "COM9", "LPT1", "LPT2", "LPT3", "LPT4", "LPT5", "LPT6", "LPT7", "LPT8", "LPT9",
+        "CON", "PRN", "AUX", "NUL", "COM1", "COM2", "COM3", "COM4", "COM5", "COM6", "COM7", "COM8",
+        "COM9", "LPT1", "LPT2", "LPT3", "LPT4", "LPT5", "LPT6", "LPT7", "LPT8", "LPT9",
     ];
     if RESERVED.contains(&stem.as_str()) {
-        return Err(CoreError::InvalidPath(format!("'{name}' is a reserved name on Windows")));
+        return Err(CoreError::InvalidPath(format!(
+            "'{name}' is a reserved name on Windows"
+        )));
     }
     Ok(())
 }
@@ -197,9 +218,19 @@ mod tests {
             fs::write(d.path().join(f), "").unwrap();
         }
         fs::create_dir(d.path().join("zdir")).unwrap();
-        let names: Vec<_> = list_dir(d.path()).unwrap().into_iter().map(|e| e.name).collect();
-        assert_eq!(names, ["zdir", ".hidden", "B.txt", "file2.txt", "file10.txt"]);
-        let hidden = list_dir(d.path()).unwrap().into_iter().find(|e| e.name == ".hidden");
+        let names: Vec<_> = list_dir(d.path())
+            .unwrap()
+            .into_iter()
+            .map(|e| e.name)
+            .collect();
+        assert_eq!(
+            names,
+            ["zdir", ".hidden", "B.txt", "file2.txt", "file10.txt"]
+        );
+        let hidden = list_dir(d.path())
+            .unwrap()
+            .into_iter()
+            .find(|e| e.name == ".hidden");
         assert!(hidden.unwrap().hidden);
     }
 
@@ -208,13 +239,19 @@ mod tests {
         let d = tempfile::tempdir().unwrap();
         let f = d.path().join("a.txt");
         create_file(&f).unwrap();
-        assert_eq!(create_file(&f).unwrap_err().kind(), ErrorKind::AlreadyExists);
+        assert_eq!(
+            create_file(&f).unwrap_err().kind(),
+            ErrorKind::AlreadyExists
+        );
         let sub = d.path().join("sub");
         create_dir(&sub).unwrap();
         let moved = sub.join("a.txt");
         rename(&f, &moved).unwrap();
         assert!(moved.exists() && !f.exists());
-        assert_eq!(rename(&sub, &sub.join("inner")).unwrap_err().kind(), ErrorKind::InvalidInput);
+        assert_eq!(
+            rename(&sub, &sub.join("inner")).unwrap_err().kind(),
+            ErrorKind::InvalidInput
+        );
         delete(&sub, false).unwrap();
         assert!(!sub.exists());
     }

@@ -35,5 +35,8 @@ pub(crate) fn stamp_from_metadata(meta: &std::fs::Metadata) -> FileStamp {
         .and_then(|t| t.duration_since(UNIX_EPOCH).ok())
         .map(|d| i64::try_from(d.as_millis()).unwrap_or(i64::MAX))
         .unwrap_or(0);
-    FileStamp { modified_ms, size: meta.len() }
+    FileStamp {
+        modified_ms,
+        size: meta.len(),
+    }
 }

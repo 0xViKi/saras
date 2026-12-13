@@ -18,24 +18,42 @@ pub struct Detected {
 /// strict UTF-8, then a statistical guess.
 pub fn detect_encoding(bytes: &[u8]) -> Detected {
     if bytes.starts_with(&[0xEF, 0xBB, 0xBF]) {
-        return Detected { encoding: TextEncoding::Utf8, bom_len: 3 };
+        return Detected {
+            encoding: TextEncoding::Utf8,
+            bom_len: 3,
+        };
     }
     if bytes.starts_with(&[0xFF, 0xFE]) {
-        return Detected { encoding: TextEncoding::Utf16le, bom_len: 2 };
+        return Detected {
+            encoding: TextEncoding::Utf16le,
+            bom_len: 2,
+        };
     }
     if bytes.starts_with(&[0xFE, 0xFF]) {
-        return Detected { encoding: TextEncoding::Utf16be, bom_len: 2 };
+        return Detected {
+            encoding: TextEncoding::Utf16be,
+            bom_len: 2,
+        };
     }
     if let Some(enc) = sniff_utf16_without_bom(&bytes[..bytes.len().min(SNIFF_LEN)]) {
-        return Detected { encoding: enc, bom_len: 0 };
+        return Detected {
+            encoding: enc,
+            bom_len: 0,
+        };
     }
     if std::str::from_utf8(bytes).is_ok() {
-        return Detected { encoding: TextEncoding::Utf8, bom_len: 0 };
+        return Detected {
+            encoding: TextEncoding::Utf8,
+            bom_len: 0,
+        };
     }
     let mut detector = chardetng::EncodingDetector::new(chardetng::Iso2022JpDetection::Deny);
     detector.feed(bytes, true);
     let guess = detector.guess(None, chardetng::Utf8Detection::Deny);
-    Detected { encoding: from_encoding_rs(guess), bom_len: 0 }
+    Detected {
+        encoding: from_encoding_rs(guess),
+        bom_len: 0,
+    }
 }
 
 /// UTF-16 text in a Latin script has a zero byte in every other position.
@@ -63,7 +81,10 @@ fn sniff_utf16_without_bom(sample: &[u8]) -> Option<TextEncoding> {
 /// A file is treated as binary if its first bytes contain NUL, unless it is
 /// UTF-16 (which legitimately contains NUL bytes).
 pub fn looks_binary(bytes: &[u8], detected: Detected) -> bool {
-    if matches!(detected.encoding, TextEncoding::Utf16le | TextEncoding::Utf16be) {
+    if matches!(
+        detected.encoding,
+        TextEncoding::Utf16le | TextEncoding::Utf16be
+    ) {
         return false;
     }
     bytes[..bytes.len().min(SNIFF_LEN)].contains(&0)
@@ -128,7 +149,10 @@ pub fn detect_line_endings(text: &str) -> LineEndings {
     } else {
         Some(LineEnding::Cr)
     };
-    LineEndings { dominant, mixed: kinds > 1 }
+    LineEndings {
+        dominant,
+        mixed: kinds > 1,
+    }
 }
 
 /// Convert every terminator to `\n`.
@@ -146,21 +170,36 @@ mod tests {
     #[test]
     fn detects_boms() {
         assert_eq!(detect_encoding(b"\xEF\xBB\xBFhi").bom_len, 3);
-        assert_eq!(detect_encoding(b"\xFF\xFEh\0").encoding, TextEncoding::Utf16le);
-        assert_eq!(detect_encoding(b"\xFE\xFF\0h").encoding, TextEncoding::Utf16be);
+        assert_eq!(
+            detect_encoding(b"\xFF\xFEh\0").encoding,
+            TextEncoding::Utf16le
+        );
+        assert_eq!(
+            detect_encoding(b"\xFE\xFF\0h").encoding,
+            TextEncoding::Utf16be
+        );
     }
 
     #[test]
     fn detects_bomless_utf16() {
-        let le: Vec<u8> = "hello world".encode_utf16().flat_map(|u| u.to_le_bytes()).collect();
+        let le: Vec<u8> = "hello world"
+            .encode_utf16()
+            .flat_map(|u| u.to_le_bytes())
+            .collect();
         assert_eq!(detect_encoding(&le).encoding, TextEncoding::Utf16le);
-        let be: Vec<u8> = "hello world".encode_utf16().flat_map(|u| u.to_be_bytes()).collect();
+        let be: Vec<u8> = "hello world"
+            .encode_utf16()
+            .flat_map(|u| u.to_be_bytes())
+            .collect();
         assert_eq!(detect_encoding(&be).encoding, TextEncoding::Utf16be);
     }
 
     #[test]
     fn utf8_and_legacy() {
-        assert_eq!(detect_encoding("héllo ✓".as_bytes()).encoding, TextEncoding::Utf8);
+        assert_eq!(
+            detect_encoding("héllo ✓".as_bytes()).encoding,
+            TextEncoding::Utf8
+        );
         // "café crème" in windows-1252
         let legacy = b"caf\xE9 cr\xE8me, d\xE9j\xE0 vu, na\xEFve";
         assert_eq!(detect_encoding(legacy).encoding, TextEncoding::Windows1252);
@@ -176,7 +215,10 @@ mod tests {
     #[test]
     fn line_endings() {
         assert_eq!(detect_line_endings("a\nb\n").dominant, Some(LineEnding::Lf));
-        assert_eq!(detect_line_endings("a\r\nb\r\n").dominant, Some(LineEnding::Crlf));
+        assert_eq!(
+            detect_line_endings("a\r\nb\r\n").dominant,
+            Some(LineEnding::Crlf)
+        );
         assert_eq!(detect_line_endings("a\rb\r").dominant, Some(LineEnding::Cr));
         let mixed = detect_line_endings("a\r\nb\r\nc\n");
         assert_eq!(mixed.dominant, Some(LineEnding::Crlf));

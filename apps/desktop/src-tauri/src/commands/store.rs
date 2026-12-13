@@ -21,7 +21,11 @@ pub async fn get_settings(state: State<'_, AppState>, scope: String) -> CmdResul
 }
 
 #[tauri::command]
-pub async fn put_settings(state: State<'_, AppState>, scope: String, value: Value) -> CmdResult<()> {
+pub async fn put_settings(
+    state: State<'_, AppState>,
+    scope: String,
+    value: Value,
+) -> CmdResult<()> {
     check_scope(&scope)?;
     let store = state.store.clone();
     blocking(move || store.put_settings(&scope, &value)).await

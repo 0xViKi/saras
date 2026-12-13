@@ -21,7 +21,10 @@ pub struct FileIndex {
 /// `include_hidden` is set. Stops after `limit` files.
 pub fn list_files(root: &Path, include_hidden: bool, limit: usize) -> CoreResult<FileIndex> {
     if !root.is_dir() {
-        return Err(CoreError::InvalidPath(format!("{} is not a directory", root.display())));
+        return Err(CoreError::InvalidPath(format!(
+            "{} is not a directory",
+            root.display()
+        )));
     }
     let walker = WalkBuilder::new(root)
         .hidden(!include_hidden)
@@ -45,11 +48,19 @@ pub fn list_files(root: &Path, include_hidden: bool, limit: usize) -> CoreResult
         }
         if let Ok(rel) = entry.path().strip_prefix(root) {
             let rel = rel.to_string_lossy();
-            files.push(if cfg!(windows) { rel.replace('\\', "/") } else { rel.into_owned() });
+            files.push(if cfg!(windows) {
+                rel.replace('\\', "/")
+            } else {
+                rel.into_owned()
+            });
         }
     }
     files.sort_unstable();
-    Ok(FileIndex { root: root.to_string_lossy().into_owned(), files, truncated })
+    Ok(FileIndex {
+        root: root.to_string_lossy().into_owned(),
+        files,
+        truncated,
+    })
 }
 
 #[cfg(test)]

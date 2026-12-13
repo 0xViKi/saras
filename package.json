@@ -13,6 +13,7 @@
     "test": "vitest run",
     "test:rust": "cargo test --workspace",
     "lint:rust": "cargo clippy --workspace --all-targets -- -D warnings && cargo fmt --all --check",
+    "test:e2e": "pnpm --filter @saras/e2e test",
     "gen:types": "cargo test --workspace export_bindings"
   },
   "devDependencies": {
