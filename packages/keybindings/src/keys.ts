@@ -36,6 +36,21 @@ const KEY_ALIASES: Record<string, string> = {
   option: "alt",
 };
 
+/** Physical punctuation keys, named by their US-layout character. */
+const PUNCTUATION_CODES: Record<string, string> = {
+  BracketLeft: "[",
+  BracketRight: "]",
+  Backslash: "\\",
+  Slash: "/",
+  Semicolon: ";",
+  Quote: "'",
+  Comma: ",",
+  Period: ".",
+  Minus: "-",
+  Equal: "=",
+  Backquote: "`",
+};
+
 /** Normalise a keyboard event to a single stroke, or null for a bare modifier. */
 export function strokeFromEvent(e: KeyLike): string | null {
   const key = e.key.toLowerCase();
@@ -45,6 +60,11 @@ export function strokeFromEvent(e: KeyLike): string | null {
   let name = key;
   if (e.code && /^Key[A-Z]$/.test(e.code)) name = e.code.slice(3).toLowerCase();
   else if (e.code && /^Digit\d$/.test(e.code)) name = e.code.slice(5);
+  else if (e.code && PUNCTUATION_CODES[e.code] && (e.shiftKey || e.ctrlKey || e.altKey || e.metaKey)) {
+    // With modifiers, the typed character depends on the layout and on
+    // Shift ("[" becomes "{"); bind to the key's position instead.
+    name = PUNCTUATION_CODES[e.code]!;
+  }
   name = KEY_ALIASES[name] ?? name;
   return joinStroke(e.ctrlKey, e.altKey, e.shiftKey, e.metaKey, name);
 }

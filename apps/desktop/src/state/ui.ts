@@ -2,7 +2,16 @@ import { create } from "zustand";
 import type { ToastData } from "@saras/ui";
 import { AppError } from "../ipc/errors";
 
-export type Overlay = "none" | "palette" | "quickOpen" | "settings" | "language" | "encoding" | "recentFolders";
+export type Overlay =
+  | "none"
+  | "palette"
+  | "quickOpen"
+  | "settings"
+  | "language"
+  | "encoding"
+  | "recentFolders"
+  | "symbols"
+  | "bookmarks";
 
 export interface DialogButton<V extends string> {
   value: V;

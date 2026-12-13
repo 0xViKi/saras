@@ -122,11 +122,16 @@ function findLast<T>(items: readonly T[], pred: (t: T) => boolean): T | undefine
   return undefined;
 }
 
-/** `when` supports a single context key, optionally negated, or `&&`-joined keys. */
+/**
+ * `when` clauses: context keys, optionally negated with `!`, joined with
+ * `&&` and `||` (`&&` binds tighter, as in VS Code). No parentheses.
+ */
 export function evaluateWhen(when: string | undefined, context: Readonly<Record<string, boolean>>): boolean {
   if (!when) return true;
-  return when.split("&&").every((term) => {
-    const t = term.trim();
-    return t.startsWith("!") ? !context[t.slice(1).trim()] : Boolean(context[t]);
-  });
+  return when.split("||").some((alt) =>
+    alt.split("&&").every((term) => {
+      const t = term.trim();
+      return t.startsWith("!") ? !context[t.slice(1).trim()] : Boolean(context[t]);
+    }),
+  );
 }

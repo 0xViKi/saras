@@ -398,6 +398,148 @@
   gap: var(--space-4);
 }
 
+/* ---- Editor groups ------------------------------------------------------ */
+
+.editor-split {
+  display: flex;
+  width: 100%;
+  height: 100%;
+  min-width: 0;
+  min-height: 0;
+}
+.editor-split--column {
+  flex-direction: column;
+}
+.editor-split__pane {
+  position: relative;
+  display: flex;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+}
+.editor-split__sash {
+  flex: none;
+  position: relative;
+  background: var(--ui-border);
+  z-index: 2;
+}
+.editor-split__sash--v {
+  width: 1px;
+  cursor: col-resize;
+}
+.editor-split__sash--h {
+  height: 1px;
+  cursor: row-resize;
+}
+.editor-split__sash::after {
+  /* Wider hit area than the visible line. */
+  content: "";
+  position: absolute;
+  inset: -3px;
+}
+.editor-split__sash:hover,
+.editor-split__sash:active {
+  background: var(--ui-accent);
+}
+.editor-group {
+  display: flex;
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+}
+.editor-group__main {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+}
+.editor-group__body {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+}
+.editor-group__empty {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 100%;
+  color: var(--ui-text-faint);
+  font-size: var(--fs-sm);
+}
+.editor-group__vtabs {
+  flex: none;
+  display: flex;
+  min-height: 0;
+  border-right: 1px solid var(--ui-border);
+  background: var(--ui-panel);
+}
+.editor-group__drop {
+  position: absolute;
+  pointer-events: none;
+  background: var(--ui-accent-soft);
+  outline: 1px solid var(--ui-accent);
+  outline-offset: -1px;
+  transition: inset var(--dur-fast);
+  z-index: 5;
+}
+.editor-group__drop--center { inset: 0; }
+.editor-group__drop--left { inset: 0 50% 0 0; }
+.editor-group__drop--right { inset: 0 0 0 50%; }
+.editor-group__drop--up { inset: 0 0 50% 0; }
+.editor-group__drop--down { inset: 50% 0 0 0; }
+/* With several groups, dim the tab bars of groups without focus. */
+.editor-split .tab-bar:not(.is-active-group) .tab.is-active::after {
+  background: var(--ui-border-strong);
+}
+.tab-bar__actions {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  padding: 0 var(--space-3);
+  color: var(--ui-text-faint);
+}
+.tab-bar--vertical {
+  flex: 1;
+  height: auto;
+  min-height: 0;
+  border-bottom: none;
+}
+.tab-bar--vertical .tab-bar__strip {
+  flex-direction: column;
+  overflow-x: hidden;
+  overflow-y: auto;
+  scrollbar-width: thin;
+}
+.tab-bar--vertical .tab {
+  max-width: none;
+  min-height: 30px;
+  border-right: none;
+  border-bottom: 1px solid var(--ui-border);
+}
+.tab-bar--vertical .tab__label {
+  flex: 1;
+}
+.tab-bar--vertical .tab.is-active::after {
+  left: 0;
+  top: 0;
+  bottom: 0;
+  right: auto;
+  width: 2px;
+  height: auto;
+}
+.tab-bar--vertical .tab.is-active::before {
+  display: none;
+}
+.tab-bar--vertical .tab.drop-before {
+  box-shadow: inset 0 2px 0 var(--ui-accent);
+}
+.tab-bar--vertical .tab-bar__drop-end {
+  width: auto;
+  height: 2px;
+}
+
 /* ---- Tabs --------------------------------------------------------------- */
 
 .tab-bar {
@@ -1021,4 +1163,313 @@
   font-size: var(--fs-xs);
   white-space: pre-wrap;
   user-select: text;
+}
+
+/* ---- Outline and breadcrumbs ------------------------------------------ */
+
+.outline {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-height: 0;
+}
+.outline__body {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+}
+.outline__list {
+  margin: 0;
+  padding: var(--space-2) 0;
+  list-style: none;
+}
+.outline__item {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  width: 100%;
+  height: 24px;
+  padding-right: var(--space-4);
+  border: none;
+  background: none;
+  color: var(--ui-text-muted);
+  font: inherit;
+  font-size: var(--fs-sm);
+  text-align: left;
+  cursor: pointer;
+}
+.outline__item:hover {
+  background: var(--ui-hover);
+  color: var(--ui-text);
+}
+.outline__item.is-current {
+  color: var(--ui-text);
+  background: var(--ui-accent-soft);
+}
+.outline__name {
+  flex: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.outline__line {
+  color: var(--ui-text-faint);
+  font-size: var(--fs-xs);
+  font-variant-numeric: tabular-nums;
+}
+.symbol-icon {
+  flex: none;
+  color: var(--ui-text-faint);
+}
+.symbol-icon--function,
+.symbol-icon--method {
+  color: var(--syntax-function);
+}
+.symbol-icon--class,
+.symbol-icon--interface,
+.symbol-icon--type,
+.symbol-icon--enum {
+  color: var(--syntax-type);
+}
+.symbol-icon--heading {
+  color: var(--syntax-heading);
+}
+.breadcrumbs {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  height: 24px;
+  padding: 0 var(--space-5);
+  overflow: hidden;
+  background: var(--editor-background);
+  color: var(--ui-text-faint);
+  font-size: var(--fs-xs);
+  white-space: nowrap;
+}
+.breadcrumbs__item {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+.breadcrumbs__item.is-file {
+  color: var(--ui-text-muted);
+}
+.breadcrumbs__symbol {
+  padding: 0 2px;
+  border: none;
+  border-radius: var(--radius-sm);
+  background: none;
+  color: var(--ui-text-muted);
+  font: inherit;
+  cursor: pointer;
+}
+.breadcrumbs__symbol:hover {
+  background: var(--ui-hover);
+  color: var(--ui-text);
+}
+.breadcrumbs__sep {
+  flex: none;
+  opacity: 0.6;
+}
+
+/* ---- Search ------------------------------------------------------------ */
+
+.sidebar__header {
+  gap: var(--space-2);
+}
+.sidebar__actions {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  margin-left: auto;
+}
+.search {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-height: 0;
+}
+.search__form {
+  display: flex;
+  align-items: flex-start;
+  gap: 2px;
+  padding: 0 var(--space-4) var(--space-3) var(--space-2);
+}
+.search__expand {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 18px;
+  height: 28px;
+  padding: 0;
+  border: none;
+  border-radius: var(--radius-sm);
+  background: none;
+  color: var(--ui-text-muted);
+  cursor: pointer;
+}
+.search__expand:hover {
+  background: var(--ui-hover);
+}
+.search__expand svg {
+  transition: transform 120ms;
+}
+.search__expand.is-open svg {
+  transform: rotate(90deg);
+}
+.search__fields {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  flex: 1;
+  min-width: 0;
+}
+.search__field {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+.search__field .ui-input {
+  flex: 1;
+  min-width: 0;
+  padding-right: 84px;
+}
+.search__toggles {
+  position: absolute;
+  right: 3px;
+  display: flex;
+  gap: 1px;
+}
+.search__toggle-text {
+  font-family: var(--editor-font-family);
+  font-size: 11px;
+}
+.search__details-toggle {
+  display: flex;
+  justify-content: flex-end;
+  margin-top: -4px;
+  margin-bottom: -4px;
+}
+.search__label {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  color: var(--ui-text-faint);
+  font-size: var(--fs-xs);
+}
+.search__label > .ui-input {
+  width: 100%;
+}
+.search__summary,
+.search__error {
+  padding: 0 var(--space-5) var(--space-3);
+  color: var(--ui-text-muted);
+  font-size: var(--fs-xs);
+}
+.search__error {
+  color: var(--ui-danger);
+  white-space: pre-wrap;
+  font-family: var(--editor-font-family);
+}
+.search__skipped {
+  color: var(--ui-text-faint);
+}
+.search__results {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+.search__results > * {
+  flex: 1;
+  min-height: 0;
+}
+.search__file,
+.search__match {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  height: 22px;
+  padding-right: var(--space-3);
+  font-size: var(--fs-sm);
+  white-space: nowrap;
+  cursor: pointer;
+}
+.search__file {
+  padding-left: var(--space-3);
+}
+.search__match {
+  padding-left: 40px;
+  color: var(--ui-text-muted);
+}
+.search__file:hover,
+.search__match:hover {
+  background: var(--ui-hover);
+}
+.search__chevron {
+  flex: none;
+  color: var(--ui-text-faint);
+  transition: transform 120ms;
+}
+.search__chevron.is-open {
+  transform: rotate(90deg);
+}
+.search__file-name {
+  color: var(--ui-text);
+}
+.search__file-dir {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  color: var(--ui-text-faint);
+  font-size: var(--fs-xs);
+}
+.search__count {
+  min-width: 18px;
+  padding: 0 5px;
+  border-radius: 9px;
+  background: var(--ui-hover);
+  color: var(--ui-text-muted);
+  font-size: var(--fs-xs);
+  text-align: center;
+}
+.search__row-actions {
+  display: none;
+}
+.search__file:hover .search__row-actions {
+  display: flex;
+}
+.search__file:hover .search__count {
+  display: none;
+}
+.search__preview {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-family: var(--editor-font-family);
+  font-size: 12px;
+}
+.search__hit {
+  border-radius: 2px;
+  background: var(--editor-search-match);
+  color: var(--ui-text);
+}
+.search__hit.is-replaced {
+  background: color-mix(in srgb, var(--ui-danger) 22%, transparent);
+  text-decoration: line-through;
+}
+.search__replacement {
+  border-radius: 2px;
+  background: color-mix(in srgb, var(--ui-success) 22%, transparent);
+  color: var(--ui-text);
+  text-decoration: none;
+}
+.search__line {
+  flex: none;
+  color: var(--ui-text-faint);
+  font-size: var(--fs-xs);
+  font-variant-numeric: tabular-nums;
 }

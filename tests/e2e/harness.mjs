@@ -113,6 +113,13 @@ export class Harness {
     db.close();
   }
 
+  /** Store global settings before launch. */
+  seedSettings(settings) {
+    const db = this.db();
+    db.prepare("INSERT OR REPLACE INTO settings VALUES ('global', ?, ?)").run(JSON.stringify(settings), Date.now());
+    db.close();
+  }
+
   async launch() {
     this.browser = await remote({
       hostname: "127.0.0.1",
@@ -140,7 +147,9 @@ export class Harness {
   }
 }
 
-export async function eventually(fn, { timeout = 8000, interval = 150, message = "condition" } = {}) {
+/** Poll `fn` until it returns a truthy value. `detail`, if given, is called
+ *  on timeout and its result added to the error, to show the actual state. */
+export async function eventually(fn, { timeout = 8000, interval = 150, message = "condition", detail } = {}) {
   const end = Date.now() + timeout;
   let last;
   while (Date.now() < end) {
@@ -152,7 +161,9 @@ export async function eventually(fn, { timeout = 8000, interval = 150, message =
     }
     await sleep(interval);
   }
-  throw new Error(`timed out waiting for ${message}${last ? `: ${last.message}` : ""}`);
+  let actual = "";
+  if (detail) actual = ` (actual: ${JSON.stringify(await Promise.resolve(detail()).catch((e) => String(e)))})`;
+  throw new Error(`timed out waiting for ${message}${last ? `: ${last.message}` : ""}${actual}`);
 }
 
 export { sleep };

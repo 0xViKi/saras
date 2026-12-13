@@ -1,9 +1,49 @@
-import { LanguageDescription, type LanguageSupport } from "@codemirror/language";
+import { LanguageDescription, LanguageSupport, StreamLanguage } from "@codemirror/language";
 import { languages as builtin } from "@codemirror/language-data";
+
+/** Languages not covered by @codemirror/language-data, plus extra file
+ *  mappings for ones that are. */
+const EXTRA: LanguageDescription[] = [
+  LanguageDescription.of({
+    name: "Batch",
+    alias: ["bat", "cmd", "dos"],
+    extensions: ["bat", "cmd"],
+    load: async () => new LanguageSupport(StreamLanguage.define((await import("./modes/batch")).batch)),
+  }),
+  LanguageDescription.of({
+    name: "Fish",
+    alias: ["fish"],
+    extensions: ["fish"],
+    load: async () => new LanguageSupport(StreamLanguage.define((await import("./modes/fish")).fish)),
+  }),
+];
+
+/** Extra extensions and file names for built-in languages. */
+const EXTRA_FILES: Record<string, { extensions?: string[]; filename?: RegExp }> = {
+  Shell: { extensions: ["zsh"], filename: /^\.(bashrc|bash_profile|bash_aliases|profile|zshrc|zprofile|zshenv)$/ },
+  PostgreSQL: { extensions: ["pgsql", "psql"] },
+  MySQL: { extensions: ["mysql"] },
+  JSON: { extensions: ["jsonc", "code-workspace"] },
+  TOML: { filename: /^(Cargo\.lock|Pipfile|poetry\.lock)$/ },
+};
+
+function withExtraFiles(desc: LanguageDescription): LanguageDescription {
+  const extra = EXTRA_FILES[desc.name];
+  if (!extra) return desc;
+  const base = desc.filename;
+  const add = extra.filename;
+  return LanguageDescription.of({
+    name: desc.name,
+    alias: desc.alias,
+    extensions: [...desc.extensions, ...(extra.extensions ?? [])],
+    filename: base && add ? new RegExp(`(?:${base.source})|(?:${add.source})`) : (add ?? base ?? undefined),
+    load: () => desc.load(),
+  });
+}
 
 /** Languages the editor can highlight. Grammars are loaded on first use, so
  *  unused languages cost nothing at startup. */
-export const LANGUAGES: readonly LanguageDescription[] = builtin;
+export const LANGUAGES: readonly LanguageDescription[] = [...builtin.map(withExtraFiles), ...EXTRA];
 
 export const PLAIN_TEXT_ID = "Plain Text";
 

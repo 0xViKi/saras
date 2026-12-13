@@ -6,4 +6,4 @@ export {
   type ResolveResult,
   type Conflict,
 } from "./resolver";
-export { VSCODE_APP_BINDINGS } from "./defaults";
+export { VSCODE_BINDINGS } from "./defaults";

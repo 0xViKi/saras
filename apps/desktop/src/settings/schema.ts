@@ -4,7 +4,7 @@ import { BUILTIN_THEMES } from "@saras/themes";
  * Declarative settings schema. The settings UI, validation and defaults are
  * all derived from this list, so adding a setting means adding one entry.
  */
-export type SettingCategory = "Appearance" | "Editor" | "Files" | "Explorer" | "Keyboard";
+export type SettingCategory = "Appearance" | "Workbench" | "Editor" | "Suggestions" | "Files" | "Explorer" | "Search" | "Keyboard";
 
 interface Base<K extends string, T> {
   key: K;
@@ -59,6 +59,22 @@ export const SETTINGS = [
     options: themeOptions("light"),
   },
   {
+    key: "workbench.tabLayout",
+    category: "Workbench",
+    title: "Tab layout",
+    description: "Show open editors as a row of tabs above each group, or as a vertical list beside it.",
+    type: "enum",
+    default: "horizontal",
+    options: [
+      { value: "horizontal", label: "Horizontal" },
+      { value: "vertical", label: "Vertical" },
+    ],
+  },
+  { key: "workbench.verticalTabsWidth", category: "Workbench", title: "Vertical tab list width", description: "Width of the vertical tab list.", type: "number", min: 120, max: 480, step: 10, unit: "px", default: 200 },
+  { key: "workbench.breadcrumbs", category: "Workbench", title: "Breadcrumbs", description: "Show the file path and the symbols around the cursor above the editor.", type: "boolean", default: true },
+  { key: "workbench.closeEmptyGroups", category: "Workbench", title: "Close empty groups", description: "Close an editor group when its last tab closes.", type: "boolean", default: true },
+  { key: "workbench.zenHideTabs", category: "Workbench", title: "Hide tabs in Zen mode", description: "Zen mode also hides tab bars.", type: "boolean", default: false },
+  {
     key: "editor.fontFamily",
     category: "Editor",
     title: "Font family",
@@ -89,7 +105,7 @@ export const SETTINGS = [
   { key: "editor.highlightActiveLine", category: "Editor", title: "Highlight current line", description: "Tint the line that holds the cursor.", type: "boolean", default: true },
   { key: "editor.bracketMatching", category: "Editor", title: "Bracket matching", description: "Highlight the bracket matching the one next to the cursor.", type: "boolean", default: true },
   { key: "editor.autoCloseBrackets", category: "Editor", title: "Auto-close brackets and quotes", description: "Insert the closing bracket or quote when typing the opening one.", type: "boolean", default: true },
-  { key: "editor.autocomplete", category: "Editor", title: "Suggestions", description: "Show completion suggestions while typing.", type: "boolean", default: true },
+  { key: "editor.autoIndent", category: "Editor", title: "Auto indent", description: "Keep the indentation on Enter and re-indent lines when typing closing brackets.", type: "boolean", default: true },
   {
     key: "editor.renderWhitespace",
     category: "Editor",
@@ -104,6 +120,30 @@ export const SETTINGS = [
     ],
   },
   { key: "editor.foldGutter", category: "Editor", title: "Folding controls", description: "Show fold markers in the gutter.", type: "boolean", default: true },
+  { key: "editor.indentGuides", category: "Editor", title: "Indentation guides", description: "Draw vertical guides at each indentation level.", type: "boolean", default: true },
+  { key: "editor.activeIndentGuide", category: "Editor", title: "Highlight active indentation guide", description: "Emphasise the guide of the block that holds the cursor.", type: "boolean", default: true },
+  { key: "editor.rulers", category: "Editor", title: "Rulers", description: "Columns at which to draw vertical rulers, separated by commas. Leave empty for none.", type: "string", maxLength: 100, placeholder: "80, 120", default: "" },
+  { key: "editor.minimap", category: "Editor", title: "Minimap", description: "Show a scaled overview of the document on the right.", type: "boolean", default: false },
+  {
+    key: "editor.cursorStyle",
+    category: "Editor",
+    title: "Cursor style",
+    description: "Shape of the text cursor.",
+    type: "enum",
+    default: "line",
+    options: [
+      { value: "line", label: "Line" },
+      { value: "block", label: "Block" },
+      { value: "underline", label: "Underline" },
+    ],
+  },
+  { key: "editor.cursorBlinking", category: "Editor", title: "Cursor blinking", description: "Blink the text cursor.", type: "boolean", default: true },
+  { key: "editor.autocomplete", category: "Suggestions", title: "Suggestions", description: "Offer completions from the language, the document's words and snippets.", type: "boolean", default: true },
+  { key: "editor.suggestOnType", category: "Suggestions", title: "Suggest while typing", description: "Open suggestions automatically. When off, press Ctrl+Space to ask for them.", type: "boolean", default: true },
+  { key: "editor.suggestDelay", category: "Suggestions", title: "Suggestion delay", description: "Wait this long after typing before showing suggestions.", type: "number", min: 0, max: 2000, step: 10, unit: "ms", default: 80 },
+  { key: "editor.acceptSuggestionOnEnter", category: "Suggestions", title: "Accept with Enter", description: "Enter accepts the selected suggestion. Tab always accepts.", type: "boolean", default: true },
+  { key: "editor.wordBasedSuggestions", category: "Suggestions", title: "Words in document", description: "Suggest words that already appear in the document.", type: "boolean", default: true },
+  { key: "editor.snippetSuggestions", category: "Suggestions", title: "Snippets", description: "Suggest code snippets for the document's language.", type: "boolean", default: true },
   {
     key: "files.autoSave",
     category: "Files",
@@ -138,6 +178,13 @@ export const SETTINGS = [
   { key: "files.deleteToTrash", category: "Files", title: "Delete to trash", description: "Move deleted files to the system trash instead of deleting them permanently.", type: "boolean", default: true },
   { key: "files.confirmDelete", category: "Files", title: "Confirm delete", description: "Ask before deleting files and folders.", type: "boolean", default: true },
   { key: "explorer.showHidden", category: "Explorer", title: "Show hidden files", description: "Show dot-files and files with the hidden attribute.", type: "boolean", default: false },
+  { key: "search.exclude", category: "Search", title: "Exclude", description: "Comma-separated glob patterns (gitignore syntax) of files and folders that workspace search skips, in addition to ignore files.", type: "string", maxLength: 2000, placeholder: "**/node_modules, *.min.js", default: "**/node_modules" },
+  { key: "search.useIgnoreFiles", category: "Search", title: "Use ignore files", description: "Skip files listed in .gitignore, .ignore and the global Git excludes file.", type: "boolean", default: true },
+  { key: "search.includeHidden", category: "Search", title: "Search hidden files", description: "Include dot-files and dot-folders in workspace search (the .git folder is always skipped).", type: "boolean", default: false },
+  { key: "search.maxResults", category: "Search", title: "Maximum results", description: "Workspace search stops after this many matches.", type: "number", min: 100, max: 200000, step: 100, default: 20000 },
+  { key: "search.maxFileSize", category: "Search", title: "Maximum file size", description: "Larger files are skipped by workspace search.", type: "number", min: 1, max: 256, step: 1, unit: "MB", default: 32 },
+  { key: "search.searchOnType", category: "Search", title: "Search while typing", description: "Run the workspace search shortly after you stop typing, instead of only on Enter.", type: "boolean", default: true },
+  { key: "search.seedWithSelection", category: "Search", title: "Start with the selection", description: "Opening search fills in the selected text from the editor.", type: "boolean", default: true },
   {
     key: "keyboard.profile",
     category: "Keyboard",

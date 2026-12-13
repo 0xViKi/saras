@@ -1,5 +1,6 @@
-export { DEFAULT_EDITOR_OPTIONS, type EditorOptions } from "./options";
-export { createEditorState, reconfigure, setLanguage, type CreateStateArgs } from "./setup";
+export { DEFAULT_EDITOR_OPTIONS, parseRulers, type EditorOptions } from "./options";
+export { createEditorState, reconfigure, setKeyProfile, setLanguage, type CreateStateArgs } from "./setup";
+export { hasSnippets, snippetsFor } from "./snippets";
 export {
   LANGUAGES,
   PLAIN_TEXT_ID,
@@ -12,11 +13,38 @@ export { sarasEditorTheme, sarasHighlightStyle } from "./theme";
 // Re-exported so applications depend on this package alone for editing.
 export { EditorView, type ViewUpdate } from "@codemirror/view";
 export {
+  Annotation,
   EditorState,
   EditorSelection,
+  StateEffect,
   Text,
+  Transaction,
+  type ChangeSet,
   type ChangeSpec,
   type Extension,
   type TransactionSpec,
 } from "@codemirror/state";
-export { gotoLine, openSearchPanel } from "@codemirror/search";
+export { gotoLine } from "@codemirror/search";
+export {
+  closeFind,
+  countMatches,
+  findMatches,
+  findNextMatch,
+  findPreviousMatch,
+  isFindOpen,
+  openFind,
+  openReplace,
+  queryFor,
+  replaceAllMatches,
+  replaceNextMatch,
+  replacementFor,
+  selectAllMatches,
+  setFindOptions,
+  setFindScope,
+  toggleFindInSelection,
+  type FindOptions,
+  type MatchCount,
+} from "./find";
+export { EDITOR_COMMANDS, runEditorCommand, type EditorCommandDef } from "./commands";
+export { documentSymbols, supportsSymbols, symbolPathAt, type DocSymbol, type SymbolKind } from "./symbols";
+export { adjacentBookmark, bookmarkLines, setBookmarksEffect, toggleBookmarkEffect } from "./bookmarks";

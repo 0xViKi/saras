@@ -14,7 +14,7 @@ import {
 import { useCallback, useMemo, useRef, useState } from "react";
 import { Button, ContextMenu, EmptyState, IconButton, TextInput, VirtualList, type MenuItem, type VirtualListHandle } from "@saras/ui";
 import type { DirEntry } from "@saras/shared-types";
-import { openFile, useDocs } from "../../documents";
+import { openFile, useDocs, openToSide } from "../../documents";
 import { shortcutFor } from "../../commands/keyboard";
 import { runCommand } from "../../commands/registry";
 import { FileIcon, FolderIcon } from "../../lib/fileIcons";
@@ -190,6 +190,7 @@ function FolderTree({ root }: { root: string }) {
     const items: MenuItem[] = [];
     if (entry && entry.kind !== "directory") {
       items.push({ id: "open", label: "Open", onSelect: () => void openFile(entry.path) });
+      items.push({ id: "openToSide", label: "Open to the Side", onSelect: () => void openToSide(entry.path) });
       items.push({ kind: "separator" });
     }
     items.push(

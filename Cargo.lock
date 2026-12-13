@@ -2686,6 +2686,7 @@ dependencies = [
  "saras-core",
  "saras-file-service",
  "saras-persistence",
+ "saras-search",
  "saras-workspace",
  "serde",
  "serde_json",
@@ -2722,6 +2723,20 @@ dependencies = [
  "saras-core",
  "serde",
  "serde_json",
+ "tempfile",
+ "tracing",
+ "ts-rs",
+]
+
+[[package]]
+name = "saras-search"
+version = "0.1.0"
+dependencies = [
+ "ignore",
+ "regex",
+ "saras-core",
+ "saras-file-service",
+ "serde",
  "tempfile",
  "tracing",
  "ts-rs",

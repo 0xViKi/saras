@@ -1,12 +1,13 @@
-import { formatBinding, KeybindingResolver, VSCODE_APP_BINDINGS } from "@saras/keybindings";
+import { formatBinding, KeybindingResolver, VSCODE_BINDINGS } from "@saras/keybindings";
 import { platform } from "../lib/platform";
 import { isOverlayOpen, useUi } from "../state/ui";
+import { useLayout } from "../state/layout";
 import { runCommand } from "./registry";
 
 let resolver: KeybindingResolver | null = null;
 
 function getResolver(): KeybindingResolver {
-  resolver ??= new KeybindingResolver(VSCODE_APP_BINDINGS, platform());
+  resolver ??= new KeybindingResolver(VSCODE_BINDINGS, platform());
   return resolver;
 }
 
@@ -20,8 +21,13 @@ function context(): Record<string, boolean> {
   const active = document.activeElement;
   return {
     explorerFocus: !!active?.closest("[data-focus-zone='explorer']"),
-    editorFocus: !!active?.closest(".cm-editor"),
+    // The text area only: the find panel and other editor panels are not
+    // "the editor" for editing shortcuts such as Alt+Up.
+    editorFocus: !!active?.closest(".cm-content"),
+    findWidgetFocus: !!active?.closest(".cm-saras-find"),
+    searchFocus: !!active?.closest("[data-focus-zone='search']"),
     inputFocus: active instanceof HTMLInputElement || active instanceof HTMLTextAreaElement,
+    zenMode: useLayout.getState().zen,
   };
 }
 

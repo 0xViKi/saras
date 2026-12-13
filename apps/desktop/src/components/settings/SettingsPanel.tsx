@@ -1,7 +1,7 @@
 import { RotateCcw, Search, X } from "lucide-react";
 import { useMemo, useState } from "react";
 import { BUILTIN_THEMES, type Theme } from "@saras/themes";
-import { formatBinding, VSCODE_APP_BINDINGS, normalizeBinding } from "@saras/keybindings";
+import { formatBinding, VSCODE_BINDINGS, normalizeBinding } from "@saras/keybindings";
 import { Button, IconButton, Kbd, Modal, Select, Switch, TextInput } from "@saras/ui";
 import { runCommand, useCommands } from "../../commands/registry";
 import { platform } from "../../lib/platform";
@@ -9,7 +9,7 @@ import { DEFAULT_SETTINGS, SETTINGS, type SettingCategory, type SettingDef, type
 import { resetAllSettings, resetSetting, setSetting, useSettings } from "../../settings/store";
 import { ask } from "../../state/ui";
 
-const CATEGORIES: SettingCategory[] = ["Appearance", "Editor", "Files", "Explorer", "Keyboard"];
+const CATEGORIES: SettingCategory[] = ["Appearance", "Workbench", "Editor", "Suggestions", "Files", "Explorer", "Search", "Keyboard"];
 
 export function SettingsPanel({ open, onClose }: { open: boolean; onClose: () => void }) {
   const [category, setCategory] = useState<SettingCategory>("Appearance");
@@ -234,7 +234,7 @@ function ShortcutList() {
       <p className="settings__note">
         Application shortcuts for the VS Code profile. Editing a shortcut, and the Vim and Emacs profiles, are not available yet.
       </p>
-      {VSCODE_APP_BINDINGS.map((b) => (
+      {VSCODE_BINDINGS.map((b) => (
         <div key={`${b.key}-${b.command}`} className="shortcut-list__row">
           <span>{commands[b.command]?.title ?? b.command}</span>
           <span className="shortcut-list__when">{b.when ? `when ${b.when}` : ""}</span>

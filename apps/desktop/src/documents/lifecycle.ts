@@ -12,9 +12,10 @@ import { registry } from "../state/docRegistry";
 import { ask, reportError, toast } from "../state/ui";
 import { getSetting } from "../settings/store";
 import { applyLanguage, createBuffer, refreshBufferOptions, resetBuffer } from "./buffers";
+import { adjacentGroup, groupIds, removeGroup, splitGroup, type SplitSide } from "./layoutTree";
 import { dropDocTimers, persistRecovery, recomputeDirty } from "./changes";
 import { saveDoc } from "./save";
-import { docTitle, findDocByPath, getDoc, updateDoc, useDocs, type DocMeta } from "./store";
+import { derive, docTitle, findDocByPath, getDoc, groupsOf, updateDoc, useDocs, type DocMeta, type EditorGroup } from "./store";
 
 const MAX_CLOSED = 30;
 
@@ -70,18 +71,38 @@ function metaFromFile(meta: DocMeta, file: TextDocument): DocMeta {
   };
 }
 
-/** Insert a new tab after the active one and optionally activate it. */
-function insertDoc(meta: DocMeta, activate: boolean): void {
+function withTab(group: EditorGroup, id: string, activate: boolean, index?: number): EditorGroup {
+  if (group.tabs.includes(id)) return activate ? { ...group, activeId: id } : group;
+  const tabs = [...group.tabs];
+  const at = index ?? (group.activeId ? tabs.indexOf(group.activeId) + 1 : tabs.length);
+  tabs.splice(Math.max(0, Math.min(tabs.length, at)), 0, id);
+  return { ...group, tabs, activeId: activate || !group.activeId ? id : group.activeId };
+}
+
+/** Add a tab for `id` to a group (after its active tab). */
+function addTab(groupId: string, id: string, activate: boolean, index?: number): void {
   useDocs.setState((s) => {
-    const order = [...s.order];
-    const at = s.activeId ? order.indexOf(s.activeId) + 1 : order.length;
-    order.splice(at, 0, meta.id);
-    return { docs: { ...s.docs, [meta.id]: meta }, order, activeId: activate ? meta.id : s.activeId };
+    const group = s.groups[groupId];
+    if (!group) return s;
+    return derive({ ...s, groups: { ...s.groups, [groupId]: withTab(group, id, activate, index) } });
   });
+}
+
+/** Insert a new document with a tab in a group. */
+function insertDoc(meta: DocMeta, activate: boolean, groupId: string): void {
+  useDocs.setState((s) => ({ docs: { ...s.docs, [meta.id]: meta } }));
+  addTab(groupId, meta.id, activate);
+}
+
+function targetGroup(groupId: string | undefined): string {
+  const s = useDocs.getState();
+  return groupId && s.groups[groupId] ? groupId : s.activeGroupId;
 }
 
 export interface OpenOptions {
   activate?: boolean;
+  /** Group to open in; the active group by default. */
+  groupId?: string;
   /** Restore a previous session's document id, selection and scroll. */
   restore?: { id: string; selection?: { anchor: number; head: number }; scrollTop?: number; pinned?: boolean; languageId?: string };
   /** Unsaved text recovered after a crash, applied over the disk content. */
@@ -91,16 +112,20 @@ export interface OpenOptions {
 /** Open a file in a tab, or focus it if it is already open. */
 export async function openFile(path: string, opts: OpenOptions = {}): Promise<string | null> {
   const activate = opts.activate ?? true;
+  const groupId = targetGroup(opts.groupId);
   const existing = findDocByPath(path);
   if (existing) {
-    if (activate) activateDoc(existing.id);
+    // Already open: show it in the target group too (sharing its buffer).
+    addTab(groupId, existing.id, activate);
+    if (activate) activateDoc(existing.id, groupId);
     return existing.id;
   }
   const id = opts.restore?.id ?? newId();
   const meta = baseMeta(id, path);
   if (opts.restore?.languageId) meta.languageId = opts.restore.languageId;
   meta.pinned = opts.restore?.pinned ?? false;
-  insertDoc(meta, activate);
+  insertDoc(meta, activate, groupId);
+  if (activate) activateDoc(id, groupId);
 
   try {
     const file = await ipc.readTextFile(path);
@@ -108,7 +133,7 @@ export async function openFile(path: string, opts: OpenOptions = {}): Promise<st
     const ready = metaFromFile(getDoc(id)!, file);
     // Create the buffer before publishing "ready", so renderers never see a
     // ready document without text.
-    createBuffer(id, file.content, ready, opts.restore?.selection);
+    createBuffer(id, groupsOf(id)[0] ?? groupId, file.content, ready, opts.restore?.selection);
     useDocs.setState((s) => ({ docs: { ...s.docs, [id]: ready } }));
     if (opts.restore?.scrollTop) registry.setScroll(id, opts.restore.scrollTop);
     if (opts.recovered !== undefined && opts.recovered !== file.content) {
@@ -121,7 +146,7 @@ export async function openFile(path: string, opts: OpenOptions = {}): Promise<st
     if (opts.recovered !== undefined && e.kind === "notFound") {
       // The file is gone but we hold unsaved content for it: keep it.
       const meta2: DocMeta = { ...getDoc(id)!, status: "ready", conflict: "deleted" };
-      createBuffer(id, "", meta2);
+      createBuffer(id, groupsOf(id)[0] ?? groupId, "", meta2);
       useDocs.setState((s) => ({ docs: { ...s.docs, [id]: meta2 } }));
       registry.dispatch(id, { changes: { from: 0, insert: opts.recovered } });
       registry.setSavedText(id, registry.state(id)!.doc.slice(0, 0));
@@ -141,16 +166,20 @@ function nextUntitledIndex(): number {
 }
 
 /** Create an empty untitled document. */
-export function newUntitled(opts: { content?: string; id?: string; untitledIndex?: number; languageId?: string } = {}): string {
+export function newUntitled(
+  opts: { content?: string; id?: string; untitledIndex?: number; languageId?: string; groupId?: string; activate?: boolean } = {},
+): string {
   const id = opts.id ?? newId();
+  const groupId = targetGroup(opts.groupId);
   const meta: DocMeta = {
     ...baseMeta(id, null),
     untitledIndex: opts.untitledIndex ?? nextUntitledIndex(),
     languageId: opts.languageId ?? PLAIN_TEXT_ID,
     status: "ready",
   };
-  insertDoc(meta, true);
-  createBuffer(id, "", meta);
+  insertDoc(meta, opts.activate ?? true, groupId);
+  createBuffer(id, groupId, "", meta);
+  if (opts.activate ?? true) activateDoc(id, groupId);
   if (opts.content) {
     registry.dispatch(id, { changes: { from: 0, insert: opts.content } });
     updateDoc(id, { dirty: true });
@@ -158,24 +187,142 @@ export function newUntitled(opts: { content?: string; id?: string; untitledIndex
   return id;
 }
 
-export function activateDoc(id: string): void {
+/** Make `id` the active tab of a group (by default the active group if
+ *  it has the tab, else the first group that does) and focus that group. */
+export function activateDoc(id: string, groupId?: string): void {
   const s = useDocs.getState();
-  if (!s.docs[id] || s.activeId === id) return;
+  if (!s.docs[id]) return;
+  const g =
+    groupId && s.groups[groupId]?.tabs.includes(id)
+      ? groupId
+      : s.groups[s.activeGroupId]?.tabs.includes(id)
+        ? s.activeGroupId
+        : groupsOf(id)[0];
+  if (!g) return;
   const prev = s.activeId;
-  useDocs.setState({ activeId: id });
-  if (prev && getSetting("files.autoSave") === "onFocusChange") {
+  if (s.activeGroupId === g && s.groups[g]!.activeId === id) return;
+  useDocs.setState((st) => derive({ ...st, activeGroupId: g, groups: { ...st.groups, [g]: { ...st.groups[g]!, activeId: id } } }));
+  autoSaveOnLeave(prev);
+}
+
+function autoSaveOnLeave(prev: string | null): void {
+  const now = useDocs.getState().activeId;
+  if (prev && prev !== now && getSetting("files.autoSave") === "onFocusChange") {
     const p = getDoc(prev);
     if (p?.dirty && p.path && !p.conflict) void saveDoc(prev, { quiet: true });
   }
 }
 
-/** Close a tab, asking to save if it has unsaved changes. Returns false if
- *  the user cancelled. */
-export async function closeDoc(id: string, opts: { force?: boolean } = {}): Promise<boolean> {
+/** Focus a group (keyboard focus moves to its editor). */
+export function focusGroup(groupId: string): void {
+  const s = useDocs.getState();
+  if (!s.groups[groupId] || s.activeGroupId === groupId) return;
+  const prev = s.activeId;
+  useDocs.setState((st) => derive({ ...st, activeGroupId: groupId }));
+  registry.setFocusedGroup(groupId);
+  autoSaveOnLeave(prev);
+}
+
+export function focusGroupAt(index: number): void {
+  const ids = groupIds(useDocs.getState().layout);
+  const g = ids[index];
+  if (g) focusGroup(g);
+}
+
+export function focusAdjacentGroup(delta: number): void {
+  const s = useDocs.getState();
+  const g = adjacentGroup(s.layout, s.activeGroupId, delta);
+  if (g) focusGroup(g);
+}
+
+let groupCounter = 1;
+function newGroupId(): string {
+  const s = useDocs.getState();
+  let id: string;
+  do id = `g${++groupCounter}`;
+  while (s.groups[id]);
+  return id;
+}
+
+/** Split a group, opening its active document in the new group (as VS
+ *  Code's "Split Editor" does). Returns the new group id. */
+export function splitEditor(side: SplitSide, fromGroup?: string, withDoc?: string | null): string {
+  const s = useDocs.getState();
+  const source = s.groups[fromGroup ?? s.activeGroupId]!;
+  const id = newGroupId();
+  const docId = withDoc === undefined ? source.activeId : withDoc;
+  useDocs.setState((st) =>
+    derive({
+      ...st,
+      layout: splitGroup(st.layout, source.id, id, side, `s-${id}`),
+      groups: { ...st.groups, [id]: { id, tabs: docId ? [docId] : [], activeId: docId } },
+      activeGroupId: id,
+    }),
+  );
+  registry.setFocusedGroup(id);
+  return id;
+}
+
+/** Open a file in the group to the right of the active one, creating that
+ *  group if there is none ("Open to the Side"). */
+export async function openToSide(path: string): Promise<string | null> {
+  const s = useDocs.getState();
+  const ids = groupIds(s.layout);
+  const right = ids[ids.indexOf(s.activeGroupId) + 1];
+  const groupId = right ?? splitEditor("right", s.activeGroupId, null);
+  return openFile(path, { groupId });
+}
+
+/** Close every tab in a group, then the group itself (unless it is the
+ *  last one). Returns false if the user cancelled. */
+export async function closeGroup(groupId: string): Promise<boolean> {
+  const group = useDocs.getState().groups[groupId];
+  if (!group) return true;
+  if (!(await closeMany([...group.tabs], groupId))) return false;
+  removeEmptyGroup(groupId, true);
+  return true;
+}
+
+/** Drop a group with no tabs, unless it is the only group. */
+function removeEmptyGroup(groupId: string, force = false): void {
+  const s = useDocs.getState();
+  const group = s.groups[groupId];
+  if (!group || group.tabs.length > 0) return;
+  if (!force && !getSetting("workbench.closeEmptyGroups")) return;
+  const layout = removeGroup(s.layout, groupId);
+  if (!layout) return; // last group stays
+  const groups = { ...s.groups };
+  delete groups[groupId];
+  const ids = groupIds(layout);
+  const activeGroupId = s.activeGroupId === groupId ? (adjacentGroup(s.layout, groupId, -1) ?? ids[0]!) : s.activeGroupId;
+  useDocs.setState(derive({ ...s, layout, groups, activeGroupId: groups[activeGroupId] ? activeGroupId : ids[0]! }));
+  registry.setFocusedGroup(useDocs.getState().activeGroupId);
+}
+
+/** The group a tab command acts on: the given one, or the active group. */
+function groupFor(id: string, groupId?: string): string | undefined {
+  const s = useDocs.getState();
+  if (groupId && s.groups[groupId]?.tabs.includes(id)) return groupId;
+  if (s.groups[s.activeGroupId]?.tabs.includes(id)) return s.activeGroupId;
+  return groupsOf(id)[0];
+}
+
+/** Close a tab. If it is the document's last tab and the document has
+ *  unsaved changes, ask first. Returns false if the user cancelled. */
+export async function closeDoc(id: string, opts: { force?: boolean; groupId?: string } = {}): Promise<boolean> {
   const doc = getDoc(id);
   if (!doc) return true;
+  const g = groupFor(id, opts.groupId);
+  if (!g) return true;
+  const otherTabs = groupsOf(id).filter((x) => x !== g);
+  if (otherTabs.length > 0) {
+    removeTab(g, id);
+    registry.removeInstance(id, g);
+    removeEmptyGroup(g);
+    return true;
+  }
   if (doc.dirty && !opts.force) {
-    activateDoc(id);
+    activateDoc(id, g);
     const choice = await ask({
       title: "Unsaved changes",
       message: `Do you want to save the changes you made to ${docTitle(doc)}?`,
@@ -191,51 +338,80 @@ export async function closeDoc(id: string, opts: { force?: boolean } = {}): Prom
     if (choice === "save" && !(await saveDoc(id))) return false;
   }
   removeDoc(id);
+  removeEmptyGroup(g);
   return true;
 }
 
-/** Remove a document without prompting. */
-function removeDoc(id: string): void {
-  const doc = getDoc(id);
-  dropDocTimers(id);
-  registry.remove(id);
-  void ipc.deleteRecovery(id).catch(() => {});
+function removeTab(groupId: string, id: string): void {
   useDocs.setState((s) => {
-    const order = s.order.filter((x) => x !== id);
-    const docs = { ...s.docs };
-    delete docs[id];
-    let activeId = s.activeId;
-    if (activeId === id) {
-      const idx = s.order.indexOf(id);
-      activeId = order[Math.min(idx, order.length - 1)] ?? null;
-    }
-    const closed = doc?.path ? [...s.closed.filter((c) => c.path !== doc.path), { path: doc.path }].slice(-MAX_CLOSED) : s.closed;
-    return { docs, order, activeId, closed };
+    const group = s.groups[groupId];
+    if (!group) return s;
+    const idx = group.tabs.indexOf(id);
+    const tabs = group.tabs.filter((x) => x !== id);
+    const activeId = group.activeId === id ? (tabs[Math.min(idx, tabs.length - 1)] ?? null) : group.activeId;
+    return derive({ ...s, groups: { ...s.groups, [groupId]: { ...group, tabs, activeId } } });
   });
 }
 
-export async function closeMany(ids: string[]): Promise<boolean> {
+/** Remove a document and all its tabs without prompting. */
+function removeDoc(id: string): void {
+  const doc = getDoc(id);
+  dropDocTimers(id);
+  for (const g of groupsOf(id)) removeTab(g, id);
+  registry.remove(id);
+  void ipc.deleteRecovery(id).catch(() => {});
+  useDocs.setState((s) => {
+    const docs = { ...s.docs };
+    delete docs[id];
+    const closed = doc?.path ? [...s.closed.filter((c) => c.path !== doc.path), { path: doc.path }].slice(-MAX_CLOSED) : s.closed;
+    return { docs, closed };
+  });
+}
+
+export async function closeMany(ids: string[], groupId?: string): Promise<boolean> {
   for (const id of ids) {
-    if (!(await closeDoc(id))) return false;
+    if (!(await closeDoc(id, { groupId }))) return false;
   }
   return true;
 }
 
-export const closeAll = () => closeMany([...useDocs.getState().order]);
-
-export function closeOthers(id: string) {
-  const { order, docs } = useDocs.getState();
-  return closeMany(order.filter((x) => x !== id && !docs[x]?.pinned));
+function tabsOf(groupId?: string): { g: string; tabs: string[] } {
+  const s = useDocs.getState();
+  const g = targetGroup(groupId);
+  return { g, tabs: s.groups[g]?.tabs ?? [] };
 }
 
-export function closeToRight(id: string) {
-  const { order, docs } = useDocs.getState();
-  return closeMany(order.slice(order.indexOf(id) + 1).filter((x) => !docs[x]?.pinned));
+/** Close every tab in every group. */
+export async function closeAll(): Promise<boolean> {
+  const s = useDocs.getState();
+  for (const g of groupIds(s.layout)) {
+    const tabs = useDocs.getState().groups[g]?.tabs ?? [];
+    if (!(await closeMany([...tabs], g))) return false;
+  }
+  return true;
 }
 
-export function closeSaved() {
-  const { order, docs } = useDocs.getState();
-  return closeMany(order.filter((x) => !docs[x]?.dirty && !docs[x]?.pinned));
+export function closeAllInGroup(groupId?: string) {
+  const { g, tabs } = tabsOf(groupId);
+  return closeMany([...tabs], g);
+}
+
+export function closeOthers(id: string, groupId?: string) {
+  const { g, tabs } = tabsOf(groupFor(id, groupId));
+  const { docs } = useDocs.getState();
+  return closeMany(tabs.filter((x) => x !== id && !docs[x]?.pinned), g);
+}
+
+export function closeToRight(id: string, groupId?: string) {
+  const { g, tabs } = tabsOf(groupFor(id, groupId));
+  const { docs } = useDocs.getState();
+  return closeMany(tabs.slice(tabs.indexOf(id) + 1).filter((x) => !docs[x]?.pinned), g);
+}
+
+export function closeSaved(groupId?: string) {
+  const { g, tabs } = tabsOf(groupId);
+  const { docs } = useDocs.getState();
+  return closeMany(tabs.filter((x) => !docs[x]?.dirty && !docs[x]?.pinned), g);
 }
 
 export async function reopenClosed(): Promise<void> {
@@ -244,6 +420,59 @@ export async function reopenClosed(): Promise<void> {
   if (!last) return;
   useDocs.setState({ closed: closed.slice(0, -1) });
   await openFile(last.path);
+}
+
+/** Move a tab within its group or to another group. */
+export function moveTab(id: string, toIndex: number, fromGroup?: string, toGroup?: string): void {
+  const from = groupFor(id, fromGroup);
+  if (!from) return;
+  const to = toGroup ?? from;
+  if (from === to) {
+    useDocs.setState((s) => {
+      const group = s.groups[from]!;
+      const tabs = group.tabs.filter((x) => x !== id);
+      tabs.splice(Math.max(0, Math.min(tabs.length, toIndex)), 0, id);
+      return derive({ ...s, groups: { ...s.groups, [from]: { ...group, tabs } } });
+    });
+    return;
+  }
+  const alreadyThere = useDocs.getState().groups[to]?.tabs.includes(id);
+  if (!alreadyThere) registry.moveInstance(id, from, to);
+  else registry.removeInstance(id, from);
+  removeTab(from, id);
+  if (alreadyThere) moveTab(id, toIndex, to, to);
+  else addTab(to, id, true, toIndex);
+  activateDoc(id, to);
+  registry.setFocusedGroup(to);
+  removeEmptyGroup(from);
+}
+
+/** Move (or copy) the active editor to the group on one side, creating
+ *  that group if needed. */
+export function moveEditorToSide(side: SplitSide, copy: boolean): void {
+  const s = useDocs.getState();
+  const id = s.activeId;
+  if (!id) return;
+  const from = s.activeGroupId;
+  const delta = side === "left" || side === "up" ? -1 : 1;
+  const ids = groupIds(s.layout);
+  const neighbour = ids[ids.indexOf(from) + delta];
+  if (neighbour) {
+    if (copy) {
+      addTab(neighbour, id, true);
+      activateDoc(id, neighbour);
+      registry.setFocusedGroup(neighbour);
+    } else moveTab(id, Number.MAX_SAFE_INTEGER, from, neighbour);
+    return;
+  }
+  const target = splitEditor(side, from);
+  if (!copy) {
+    // splitEditor showed the doc in the new group; drop it from the old one.
+    removeTab(from, id);
+    registry.removeInstance(id, from);
+    removeEmptyGroup(from);
+    focusGroup(target);
+  }
 }
 
 /** Re-read a document from disk, discarding unsaved changes. */
@@ -256,7 +485,7 @@ export async function reloadDoc(id: string, opts: { quiet?: boolean; encoding?: 
     if (!current) return;
     const next = { ...metaFromFile(current, file), dirty: false };
     if (registry.has(id)) resetBuffer(id, file.content, { markSaved: true });
-    else createBuffer(id, file.content, next);
+    else createBuffer(id, groupsOf(id)[0] ?? useDocs.getState().activeGroupId, file.content, next);
     useDocs.setState((s) => ({ docs: { ...s.docs, [id]: next } }));
     refreshBufferOptions(id);
     void ipc.deleteRecovery(id).catch(() => {});
@@ -317,27 +546,32 @@ export function togglePin(id: string): void {
   if (!doc) return;
   const pinned = !doc.pinned;
   useDocs.setState((s) => {
-    const order = s.order.filter((x) => x !== id);
-    // Pinned tabs stay together at the start.
-    const pinnedCount = order.filter((x) => s.docs[x]?.pinned).length;
-    order.splice(pinnedCount, 0, id);
-    return { order, docs: { ...s.docs, [id]: { ...doc, pinned } } };
-  });
-}
-
-export function moveTab(id: string, toIndex: number): void {
-  useDocs.setState((s) => {
-    const order = s.order.filter((x) => x !== id);
-    order.splice(Math.max(0, Math.min(order.length, toIndex)), 0, id);
-    return { order };
+    const groups = { ...s.groups };
+    for (const g of Object.values(groups)) {
+      if (!g.tabs.includes(id)) continue;
+      const tabs = g.tabs.filter((x) => x !== id);
+      // Pinned tabs stay together at the start.
+      const pinnedCount = tabs.filter((x) => s.docs[x]?.pinned).length;
+      tabs.splice(pinnedCount, 0, id);
+      groups[g.id] = { ...g, tabs };
+    }
+    return derive({ ...s, groups, docs: { ...s.docs, [id]: { ...doc, pinned } } });
   });
 }
 
 export function cycleTab(delta: 1 | -1): void {
-  const { order, activeId } = useDocs.getState();
-  if (order.length < 2 || !activeId) return;
-  const i = order.indexOf(activeId);
-  activateDoc(order[(i + delta + order.length) % order.length]!);
+  const s = useDocs.getState();
+  const group = s.groups[s.activeGroupId];
+  if (!group || group.tabs.length < 2 || !group.activeId) return;
+  const i = group.tabs.indexOf(group.activeId);
+  activateDoc(group.tabs[(i + delta + group.tabs.length) % group.tabs.length]!, group.id);
+}
+
+/** Activate the tab at a position in the active group (Alt+1..9). */
+export function activateTabAt(index: number): void {
+  const group = useDocs.getState().groups[useDocs.getState().activeGroupId];
+  const id = index < 0 ? group?.tabs[group.tabs.length - 1] : group?.tabs[index];
+  if (id && group) activateDoc(id, group.id);
 }
 
 /** Keep open documents pointing at the right file after a rename or move in
