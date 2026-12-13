@@ -5,7 +5,7 @@ into a full workbench (terminal, language servers, Git, diagrams, AI
 assistance and collaboration). It is built with Rust, Tauri 2, React,
 TypeScript and CodeMirror 6.
 
-> **Status:** Phase 1 (desktop editor foundation). See
+> **Status:** Phase 2 (the editor) is complete. See
 > [docs/ROADMAP.md](docs/ROADMAP.md) for what exists today and what comes next.
 > Linux is built and tested. Windows has not been tested yet.
 
@@ -22,13 +22,29 @@ TypeScript and CodeMirror 6.
 - Detection of external changes: clean buffers reload silently; dirty
   buffers show a conflict banner. Saving never overwrites a newer file on
   disk without asking.
-- Tabs: preview tabs, pinning, reordering by drag, "close others / to the
-  right / saved", and dirty indicators.
+- Tabs: pinning, reordering by drag, "close others / to the right /
+  saved", reopen closed tab, and dirty indicators. Horizontal or vertical
+  tab lists.
+- Editor groups: split right, down, left or up (also by dragging a tab to
+  an edge), resizable, with the same file open in several groups sharing
+  one buffer and each keeping its own cursor and scroll position. Zen mode.
 - Session restore and hot exit: unsaved edits survive quitting and crashes.
   Auto save is optional.
 - Command palette, quick open (gitignore-aware fuzzy file search), go to
-  line, find/replace, a language picker (lazy-loaded grammars for over 100
-  languages), and "reopen with encoding" / "save with encoding".
+  line, a language picker (lazy-loaded grammars for over 100 languages),
+  and "reopen with encoding" / "save with encoding".
+- Editing: autocomplete from the language, document words and snippets;
+  bracket closing, auto-indent, indent guides, rulers, minimap, folding,
+  multiple cursors, column selection, line moves and copies, comments.
+- Navigation: go to symbol, an outline view, breadcrumbs, bookmarks.
+- Find in a file with a match count, regex, whole word, case, multi-line
+  and find in selection. Search and replace across the workspace with
+  include/exclude globs, `.gitignore` support, streaming results and a
+  replace preview.
+- Keyboard: VS Code, Vim (modal editing, Ex commands) and Emacs-like
+  profiles, and a keyboard shortcuts editor with conflict detection and
+  import/export.
+- Settings per user and per workspace folder.
 - Five built-in themes (dark and light), with automatic switching that
   follows the OS colour scheme.
 - A searchable settings panel with import, export and reset.
@@ -55,6 +71,7 @@ crates/core/             Shared Rust types and errors
 crates/file-service/     Access control, encoding, atomic writes, file ops
 crates/persistence/      SQLite store: settings, recents, session, recovery
 crates/workspace/        Filesystem watcher and file index
+crates/search/           Workspace text search and replace
 packages/editor/         CodeMirror 6 setup, languages and editor theme
 packages/keybindings/    Keybinding parser and resolver (chords, when clauses)
 packages/themes/         Theme model, presets, validation and contrast checks

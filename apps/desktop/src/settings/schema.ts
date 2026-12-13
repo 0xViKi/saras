@@ -215,6 +215,14 @@ export type Settings = { [D in (typeof SETTINGS)[number] as D["key"]]: ValueOf<D
 
 export const DEFAULT_SETTINGS = Object.fromEntries(SETTINGS.map((s) => [s.key, s.default])) as Settings;
 
+/** Settings that apply to the whole application and cannot be set per
+ *  workspace (keyboard handling and how quitting works). */
+const APPLICATION_SCOPED = new Set<string>(["keyboard.profile", "keyboard.vimCtrlKeys", "files.hotExit"]);
+
+export function isApplicationScoped(key: string): boolean {
+  return APPLICATION_SCOPED.has(key);
+}
+
 export function settingDef(key: string): SettingDef | undefined {
   return (SETTINGS as readonly SettingDef[]).find((s) => s.key === key);
 }

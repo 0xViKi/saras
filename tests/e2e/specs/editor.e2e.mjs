@@ -263,5 +263,30 @@ describe("editor", () => {
     await press(Key.Ctrl, Key.Alt, "y");
     await eventually(async () => !(await browser.$(".tab-bar--vertical").isExisting()), { message: "binding persisted" });
   });
+
+  test("workspace settings override user settings for that folder only", async () => {
+    h.seedSettings({ "editor.tabSize": 8 });
+    seed([{ id: "l", path: h.path("lines.txt") }]);
+    browser = await h.launch();
+    const indent = () => browser.execute(() => [...document.querySelectorAll(".status-bar__item")].map((e) => e.textContent).find((t) => /Spaces|Tab Size/.test(t ?? "")));
+    await eventually(async () => (await indent()) === "Spaces: 8", { message: "user value", detail: indent });
+    await runCommand("Open Settings");
+    await browser.$("button=Editor").click();
+    await browser.$("[role=tab][aria-selected=false]").click();
+    const input = await browser.$("[data-setting='editor.tabSize'] input");
+    await input.waitForDisplayed();
+    await input.setValue("2");
+    await press(Key.Enter);
+    await eventually(async () => (await indent()) === "Spaces: 2", { message: "workspace value applied", detail: indent });
+    await press(Key.Escape);
+    await h.quit();
+    browser = await h.launch();
+    await eventually(async () => (await indent()) === "Spaces: 2", { message: "kept after restart", detail: indent });
+    // The user value is unchanged.
+    await runCommand("Open Settings");
+    await browser.$("button=Editor").click();
+    const userInput = await browser.$("[data-setting='editor.tabSize'] input");
+    assert.equal(await userInput.getValue(), "8");
+  });
 });
 

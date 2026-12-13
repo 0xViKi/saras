@@ -2,7 +2,7 @@ use crate::query::{CompiledQuery, SearchQuery};
 use ignore::overrides::OverrideBuilder;
 use ignore::{WalkBuilder, WalkState};
 use saras_core::{CoreError, CoreResult, ErrorKind, FileStamp};
-use saras_file_service::{read_text, ReadOptions};
+use saras_file_service::{detect, read_text, ReadOptions};
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
@@ -109,12 +109,22 @@ pub fn search(
         .collect();
 
     let mut globs = OverrideBuilder::new(root);
-    for g in query.include.iter().map(|g| g.trim()).filter(|g| !g.is_empty()) {
+    for g in query
+        .include
+        .iter()
+        .map(|g| g.trim())
+        .filter(|g| !g.is_empty())
+    {
         globs
             .add(g)
             .map_err(|e| CoreError::InvalidInput(format!("include pattern {g}: {e}")))?;
     }
-    for g in query.exclude.iter().map(|g| g.trim()).filter(|g| !g.is_empty()) {
+    for g in query
+        .exclude
+        .iter()
+        .map(|g| g.trim())
+        .filter(|g| !g.is_empty())
+    {
         globs
             .add(&format!("!{}", g.trim_start_matches('!')))
             .map_err(|e| CoreError::InvalidInput(format!("exclude pattern {g}: {e}")))?;
@@ -206,6 +216,19 @@ fn search_file(
     let (text, stamp) = if let Some(content) = overrides.get(path) {
         ((*content).to_owned(), None)
     } else {
+        // Most of a large tree can be binary (build output): decide from the
+        // first bytes instead of reading whole files.
+        match sniff_binary(path) {
+            Ok(true) => {
+                counters.binary.fetch_add(1, Ordering::Relaxed);
+                return None;
+            }
+            Ok(false) => {}
+            Err(_) => {
+                counters.unreadable.fetch_add(1, Ordering::Relaxed);
+                return None;
+            }
+        }
         let opts = ReadOptions {
             max_bytes: query.max_file_bytes,
             force_encoding: None,
@@ -224,7 +247,14 @@ fn search_file(
         }
     };
     counters.searched.fetch_add(1, Ordering::Relaxed);
-    let matches = find_matches(&text, compiled, query.max_results, counters, limit_hit, cancel);
+    let matches = find_matches(
+        &text,
+        compiled,
+        query.max_results,
+        counters,
+        limit_hit,
+        cancel,
+    );
     if matches.is_empty() {
         return None;
     }
@@ -239,6 +269,23 @@ fn search_file(
         matches,
         stamp,
     })
+}
+
+/// True if the start of the file looks binary (the same test the editor
+/// applies to the whole file).
+fn sniff_binary(path: &Path) -> std::io::Result<bool> {
+    use std::io::Read;
+    let mut head = [0u8; 8192];
+    let mut file = std::fs::File::open(path)?;
+    let mut n = 0;
+    while n < head.len() {
+        match file.read(&mut head[n..])? {
+            0 => break,
+            k => n += k,
+        }
+    }
+    let head = &head[..n];
+    Ok(detect::looks_binary(head, detect::detect_encoding(head)))
 }
 
 /// Find every match in `text`, counting them against the shared limit.
@@ -276,8 +323,11 @@ fn find_matches(
             let start = inner.rfind('\n').map_or(line_start, |i| m.start() + i + 1);
             (line + breaks, start)
         };
-        let (preview, preview_start, preview_end) =
-            preview(&text[line_start..line_end], m.start() - line_start, m.end().min(line_end) - line_start);
+        let (preview, preview_start, preview_end) = preview(
+            &text[line_start..line_end],
+            m.start() - line_start,
+            m.end().min(line_end) - line_start,
+        );
         out.push(SearchMatch {
             line: to_u32(line),
             col: utf16_len(&text[line_start..m.start()]),
@@ -369,7 +419,11 @@ mod tests {
         }
     }
 
-    fn run(root: &Path, q: &SearchQuery, ov: &[SearchOverride]) -> (Vec<FileMatches>, SearchSummary) {
+    fn run(
+        root: &Path,
+        q: &SearchQuery,
+        ov: &[SearchOverride],
+    ) -> (Vec<FileMatches>, SearchSummary) {
         let mut files = Vec::new();
         let summary = search(root, q, ov, &AtomicBool::new(false), |f| files.push(f)).unwrap();
         files.sort_by(|a, b| a.relative.cmp(&b.relative));
@@ -382,8 +436,16 @@ mod tests {
         fs::create_dir_all(r.join("src")).unwrap();
         fs::create_dir_all(r.join("target")).unwrap();
         fs::write(r.join(".gitignore"), "target/\n").unwrap();
-        fs::write(r.join("src/main.rs"), "fn main() {\n    let needle = 1;\n}\n").unwrap();
-        fs::write(r.join("src/lib.ts"), "// needle\nconst x = \"néédle needle\";\n").unwrap();
+        fs::write(
+            r.join("src/main.rs"),
+            "fn main() {\n    let needle = 1;\n}\n",
+        )
+        .unwrap();
+        fs::write(
+            r.join("src/lib.ts"),
+            "// needle\nconst x = \"néédle needle\";\n",
+        )
+        .unwrap();
         fs::write(r.join("target/out.rs"), "needle").unwrap();
         fs::write(r.join(".hidden"), "needle").unwrap();
         fs::write(r.join("bin.dat"), b"needle\0\x01\x02").unwrap();
@@ -429,14 +491,20 @@ mod tests {
         q.include_hidden = true;
         let (files, _) = run(d.path(), &q, &[]);
         let names: Vec<_> = files.iter().map(|f| f.relative.as_str()).collect();
-        assert_eq!(names, [".hidden", "src/lib.ts", "src/main.rs", "target/out.rs"]);
+        assert_eq!(
+            names,
+            [".hidden", "src/lib.ts", "src/main.rs", "target/out.rs"]
+        );
     }
 
     #[test]
     fn overrides_replace_file_contents() {
         let d = workspace();
         let path = d.path().join("src/main.rs").to_string_lossy().into_owned();
-        let ov = [SearchOverride { path, content: "no match here".into() }];
+        let ov = [SearchOverride {
+            path,
+            content: "no match here".into(),
+        }];
         let (files, _) = run(d.path(), &query("needle"), &ov);
         assert_eq!(files.len(), 1);
         assert_eq!(files[0].relative, "src/lib.ts");
@@ -488,7 +556,14 @@ mod tests {
         let mut q = query("a*");
         q.is_regex = true;
         let c = CompiledQuery::new(&q).unwrap();
-        let m = find_matches("bab", &c, 100, &Counters::default(), &AtomicBool::new(false), &AtomicBool::new(false));
+        let m = find_matches(
+            "bab",
+            &c,
+            100,
+            &Counters::default(),
+            &AtomicBool::new(false),
+            &AtomicBool::new(false),
+        );
         assert_eq!(m.len(), 1);
     }
 }

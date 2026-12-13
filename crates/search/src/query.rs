@@ -60,7 +60,9 @@ pub struct CompiledQuery {
 impl CompiledQuery {
     pub fn new(q: &SearchQuery) -> CoreResult<Self> {
         if q.pattern.is_empty() {
-            return Err(CoreError::InvalidInput("the search pattern is empty".into()));
+            return Err(CoreError::InvalidInput(
+                "the search pattern is empty".into(),
+            ));
         }
         if q.pattern.len() > MAX_PATTERN_LEN {
             return Err(CoreError::InvalidInput(format!(

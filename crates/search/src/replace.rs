@@ -71,22 +71,33 @@ pub fn replace_in_files(
                 return result(ReplaceOutcome::Changed, 0, None);
             }
             if doc.mixed_line_endings {
-                return result(ReplaceOutcome::Unsafe, 0, Some("the file has mixed line endings".into()));
+                return result(
+                    ReplaceOutcome::Unsafe,
+                    0,
+                    Some("the file has mixed line endings".into()),
+                );
             }
             if doc.lossy {
-                return result(ReplaceOutcome::Unsafe, 0, Some("the file has bytes that are not valid text".into()));
+                return result(
+                    ReplaceOutcome::Unsafe,
+                    0,
+                    Some("the file has bytes that are not valid text".into()),
+                );
             }
             let mut count = 0u32;
-            let new_text = compiled.regex.replace_all(&doc.content, |caps: &regex::Captures<'_>| {
-                let whole = caps.get(0).map_or("", |m| m.as_str());
-                if whole.is_empty() {
-                    return String::new();
-                }
-                count += 1;
-                let mut out = String::new();
-                caps.expand(&replacement, &mut out);
-                out
-            });
+            let new_text =
+                compiled
+                    .regex
+                    .replace_all(&doc.content, |caps: &regex::Captures<'_>| {
+                        let whole = caps.get(0).map_or("", |m| m.as_str());
+                        if whole.is_empty() {
+                            return String::new();
+                        }
+                        count += 1;
+                        let mut out = String::new();
+                        caps.expand(&replacement, &mut out);
+                        out
+                    });
             if count == 0 {
                 return result(ReplaceOutcome::NoMatches, 0, None);
             }
@@ -148,7 +159,10 @@ mod tests {
         let d = tempfile::tempdir().unwrap();
         let a = d.path().join("a.txt");
         fs::write(&a, "x").unwrap();
-        let stale = FileStamp { modified_ms: 1, size: 1 };
+        let stale = FileStamp {
+            modified_ms: 1,
+            size: 1,
+        };
         let mixed = d.path().join("m.txt");
         fs::write(&mixed, "x\r\nx\nx\n").unwrap();
         let none = d.path().join("n.txt");
@@ -165,7 +179,11 @@ mod tests {
         let outcomes: Vec<_> = r.iter().map(|r| r.outcome).collect();
         assert_eq!(
             outcomes,
-            [ReplaceOutcome::Changed, ReplaceOutcome::Unsafe, ReplaceOutcome::NoMatches]
+            [
+                ReplaceOutcome::Changed,
+                ReplaceOutcome::Unsafe,
+                ReplaceOutcome::NoMatches
+            ]
         );
         assert_eq!(fs::read_to_string(&a).unwrap(), "x");
         assert_eq!(fs::read_to_string(&mixed).unwrap(), "x\r\nx\nx\n");

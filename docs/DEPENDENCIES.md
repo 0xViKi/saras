@@ -1,7 +1,7 @@
 # Dependencies
 
 Direct dependencies and their licences, as resolved in the lockfiles when
-Phase 1 was finished. All are compatible with Saras's Apache-2.0 licence.
+Phase 2 was finished. All are compatible with Saras's Apache-2.0 licence.
 Transitive dependencies are not listed here; run `cargo tree` or
 `pnpm licenses list` for the full set.
 
@@ -24,6 +24,7 @@ Transitive dependencies are not listed here; run `cargo tree` or
 | ignore | 0.4 | Unlicense OR MIT | Gitignore-aware file walk |
 | trash | 5 | MIT | Move to OS trash |
 | ts-rs | 11 | MIT | TypeScript type generation |
+| regex | 1.13 | MIT OR Apache-2.0 | Workspace search (linear-time matching) |
 
 ## JavaScript / TypeScript
 
@@ -34,6 +35,13 @@ Transitive dependencies are not listed here; run `cargo tree` or
 | @codemirror/* | 6.x | MIT | Editor |
 | @codemirror/language-data | 6.5 | MIT | Lazy language grammars |
 | @lezer/highlight | 1.2 | MIT | Syntax highlighting |
+| @lezer/common | 1.5 | MIT | Syntax tree access for symbols |
+| @codemirror/legacy-modes | 6.5 | MIT | Batch and Fish tokenizers |
+| @codemirror/lang-sql | 6.10 | MIT | SQL dialects (PostgreSQL, MySQL) |
+| @codemirror/lint | 6.9 | MIT | Diagnostics display (used from Phase 3) |
+| @replit/codemirror-vim | 6.4 | MIT | Vim emulation |
+| @replit/codemirror-minimap | 0.5 | MIT | Minimap |
+| @replit/codemirror-indentation-markers | 6.5 | MIT | Indent guides |
 | @tauri-apps/api | 2.13 | Apache-2.0 OR MIT | IPC |
 | lucide-react | 1.91 | ISC | Icons |
 | @fontsource-variable/inter | 5.3 | OFL-1.1 | UI font (bundled) |

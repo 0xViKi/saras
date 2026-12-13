@@ -5,7 +5,9 @@ import { Button, IconButton, Kbd, Modal, Select, Switch, TextInput } from "@sara
 import { runCommand, useCommands } from "../../commands/registry";
 import { platform } from "../../lib/platform";
 import { DEFAULT_SETTINGS, SETTINGS, type SettingCategory, type SettingDef, type SettingKey } from "../../settings/schema";
-import { resetAllSettings, resetSetting, setSetting, useSettings } from "../../settings/store";
+import { resetAllSettings, resetSetting, setSetting, useSettings, type SettingsScope } from "../../settings/store";
+import { isApplicationScoped } from "../../settings/schema";
+import { basename } from "../../lib/paths";
 import { ask } from "../../state/ui";
 
 const CATEGORIES: SettingCategory[] = ["Appearance", "Workbench", "Editor", "Suggestions", "Files", "Explorer", "Search", "Keyboard"];
@@ -13,6 +15,9 @@ const CATEGORIES: SettingCategory[] = ["Appearance", "Workbench", "Editor", "Sug
 export function SettingsPanel({ open, onClose }: { open: boolean; onClose: () => void }) {
   const [category, setCategory] = useState<SettingCategory>("Appearance");
   const [query, setQuery] = useState("");
+  const [chosenScope, setScope] = useState<SettingsScope>("user");
+  const root = useSettings((s) => s.workspaceRoot);
+  const scope: SettingsScope = root ? chosenScope : "user";
   const q = query.trim().toLowerCase();
   const visible = useMemo(
     () =>
@@ -53,14 +58,17 @@ export function SettingsPanel({ open, onClose }: { open: boolean; onClose: () =>
               onClick={async () => {
                 const c = await ask({
                   title: "Reset settings",
-                  message: "Reset every setting to its default value?",
+                  message:
+                    scope === "workspace"
+                      ? "Remove every setting override for this workspace?"
+                      : "Reset every user setting to its default value?",
                   buttons: [
                     { value: "reset", label: "Reset All", variant: "danger" },
                     { value: "cancel", label: "Cancel", variant: "ghost" },
                   ],
                   cancelValue: "cancel",
                 });
-                if (c === "reset") resetAllSettings();
+                if (c === "reset") resetAllSettings(scope);
               }}
             >
               Reset All…
@@ -74,11 +82,32 @@ export function SettingsPanel({ open, onClose }: { open: boolean; onClose: () =>
               <X size={16} />
             </IconButton>
           </div>
+          <div className="settings__scopes" role="tablist" aria-label="Settings scope">
+            <button role="tab" aria-selected={scope === "user"} className={`settings__scope ${scope === "user" ? "is-active" : ""}`} onClick={() => setScope("user")}>
+              User
+            </button>
+            <button
+              role="tab"
+              aria-selected={scope === "workspace"}
+              className={`settings__scope ${scope === "workspace" ? "is-active" : ""}`}
+              disabled={!root}
+              title={root ? `Settings for ${root} only` : "Open a folder to change settings for it"}
+              onClick={() => setScope("workspace")}
+            >
+              Workspace{root ? ` · ${basename(root)}` : ""}
+            </button>
+          </div>
           <div className="settings__content">
+            {scope === "workspace" && (
+              <p className="settings__note">
+                Values set here apply only while this folder is open, and override your user settings. They are stored in Saras's own
+                database, not in the folder.
+              </p>
+            )}
             {!q && <h2 className="settings__heading">{category}</h2>}
-            {!q && category === "Appearance" && <ThemeGallery />}
+            {!q && category === "Appearance" && scope === "user" && <ThemeGallery />}
             {visible.map((def) => (
-              <SettingRow key={def.key} def={def} />
+              <SettingRow key={def.key} def={def} scope={scope} />
             ))}
             {!q && category === "Keyboard" && <ShortcutList />}
             {q && visible.length === 0 && <p className="settings__empty">No settings match “{query}”.</p>}
@@ -89,26 +118,40 @@ export function SettingsPanel({ open, onClose }: { open: boolean; onClose: () =>
   );
 }
 
-function SettingRow({ def }: { def: SettingDef }) {
+function SettingRow({ def, scope }: { def: SettingDef; scope: SettingsScope }) {
   const key = def.key as SettingKey;
-  const value = useSettings((s) => s.settings[key]);
-  const modified = value !== DEFAULT_SETTINGS[key];
+  const userValue = useSettings((s) => s.user[key]);
+  const override = useSettings((s) => (key in s.workspace ? s.workspace[key] : undefined));
+  const appWide = isApplicationScoped(key);
+  const inWorkspace = scope === "workspace";
+  const value = inWorkspace ? (override ?? userValue) : userValue;
+  const modified = inWorkspace ? override !== undefined : userValue !== DEFAULT_SETTINGS[key];
   const id = `setting-${def.key}`;
   return (
-    <div className={`setting ${modified ? "is-modified" : ""}`}>
+    <div className={`setting ${modified ? "is-modified" : ""}`} data-setting={def.key}>
       <div className="setting__text">
         <label className="setting__title" htmlFor={id}>
           {def.title}
           {modified && (
-            <button className="setting__reset" title="Reset to default" onClick={() => resetSetting(key)}>
+            <button
+              className="setting__reset"
+              title={inWorkspace ? "Remove the workspace value" : "Reset to default"}
+              onClick={() => resetSetting(key, scope)}
+            >
               <RotateCcw size={11} />
             </button>
           )}
         </label>
         <div className="setting__desc">{def.description}</div>
+        {!inWorkspace && override !== undefined && <div className="setting__scope-note">Overridden in this workspace</div>}
+        {inWorkspace && appWide && <div className="setting__scope-note">Applies to all workspaces: change it in User settings.</div>}
       </div>
       <div className="setting__control">
-        <Control def={def} id={id} value={value} onChange={(v) => setSetting(key, v as never)} />
+        {inWorkspace && appWide ? (
+          <span className="setting__scope-note">{String(value)}</span>
+        ) : (
+          <Control def={def} id={id} value={value} onChange={(v) => setSetting(key, v as never, scope)} />
+        )}
       </div>
     </div>
   );
