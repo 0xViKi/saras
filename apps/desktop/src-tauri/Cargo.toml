@@ -21,6 +21,7 @@ saras-core.workspace = true
 saras-file-service.workspace = true
 saras-persistence.workspace = true
 saras-workspace.workspace = true
+saras-search.workspace = true
 serde.workspace = true
 serde_json.workspace = true
 ts-rs.workspace = true

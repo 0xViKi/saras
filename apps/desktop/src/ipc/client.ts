@@ -3,7 +3,7 @@
  * calls `invoke`; the rest of the app depends on these signatures, which
  * mirror the Rust handlers in `src-tauri/src/commands`.
  */
-import { invoke } from "@tauri-apps/api/core";
+import { Channel, invoke } from "@tauri-apps/api/core";
 import type {
   Bootstrap,
   DirEntry,
@@ -12,6 +12,12 @@ import type {
   RecentKind,
   RecentPath,
   RecoveryEntry,
+  ReplaceFile,
+  ReplaceResult,
+  SearchEvent,
+  SearchOverride,
+  SearchQuery,
+  SearchSummary,
   TextDocument,
   TextEncoding,
   WorkspaceInfo,
@@ -46,6 +52,22 @@ export const ipc = {
   deletePath: (path: string, toTrash: boolean) => call<void>("delete_path", { path, toTrash }),
   listWorkspaceFiles: (root: string, includeHidden: boolean) =>
     call<FileIndex>("list_workspace_files", { root, includeHidden }),
+
+  // Search
+  searchWorkspace: (
+    root: string,
+    query: SearchQuery,
+    overrides: SearchOverride[],
+    searchId: number,
+    onEvent: (e: SearchEvent) => void,
+  ) => {
+    const channel = new Channel<SearchEvent>();
+    channel.onmessage = onEvent;
+    return call<SearchSummary>("search_workspace", { root, query, overrides, searchId, onEvent: channel });
+  },
+  cancelSearch: (searchId: number) => call<void>("cancel_search", { searchId }),
+  replaceInFiles: (query: SearchQuery, files: ReplaceFile[]) =>
+    call<ReplaceResult[]>("replace_in_files", { query, files }),
 
   // Files
   openFileDialog: () => call<string[]>("open_file_dialog"),

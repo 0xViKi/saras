@@ -23,6 +23,8 @@ import { initSettings, flushSettings, getSetting } from "./settings/store";
 import { useLayout } from "./state/layout";
 import { restoreSession, saveSessionNow, watchSession } from "./state/session";
 import { ask, toast } from "./state/ui";
+import { flushKeybindings, initKeybindings } from "./state/keybindings";
+import { applyKeyProfile } from "./state/keyProfile";
 import { handleTreeChanges, openGrantedFolder, refreshRecents, useWorkspace } from "./state/workspace";
 
 /** Load settings first (so the first paint uses the right theme), then
@@ -31,12 +33,15 @@ export async function bootstrap(): Promise<() => Promise<void>> {
   const boot = await ipc.bootstrap();
   setPlatformFromOs(boot.platform);
   const rejected = initSettings(boot.settings);
+  const rejectedBindings = initKeybindings(boot.keybindings);
+  applyKeyProfile();
   useWorkspace.setState({ recentFolders: boot.recentFolders, recentFiles: boot.recentFiles });
   registerAppCommands();
   installKeyboard();
 
   return async () => {
     if (rejected.length) toast("warning", "Some settings were invalid and were reset", rejected.join(", "));
+    if (rejectedBindings.length) toast("warning", "Some keybindings were invalid and were ignored", rejectedBindings.join("\n"));
     await restoreSession(boot);
     const zoom = useLayout.getState().zoom;
     if (zoom !== 1) void getCurrentWebview().setZoom(zoom);
@@ -102,12 +107,14 @@ async function wireWindow(): Promise<void> {
         await Promise.all(dirty.map((d) => ipc.deleteRecovery(d.id).catch(() => {})));
         await saveSessionNow();
         flushSettings();
+    flushKeybindings();
         return;
       }
     }
     await flushAllRecovery();
     await saveSessionNow();
     flushSettings();
+    flushKeybindings();
   });
 
   // Window title: "file ● — folder — Saras".

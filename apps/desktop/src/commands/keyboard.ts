@@ -1,13 +1,48 @@
-import { formatBinding, KeybindingResolver, VSCODE_APP_BINDINGS } from "@saras/keybindings";
+import { formatBinding, KeybindingResolver, profileBindings, type Keybinding, type KeyboardProfile } from "@saras/keybindings";
 import { platform } from "../lib/platform";
+import { getSetting, useSettings } from "../settings/store";
+import { useKeybindings } from "../state/keybindings";
 import { isOverlayOpen, useUi } from "../state/ui";
+import { useLayout } from "../state/layout";
 import { runCommand } from "./registry";
 
 let resolver: KeybindingResolver | null = null;
 
+/** The active profile's default bindings. */
+export function defaultBindings(): Keybinding[] {
+  return profileBindings(getSetting("keyboard.profile") as KeyboardProfile, platform(), {
+    vimCtrlKeys: getSetting("keyboard.vimCtrlKeys"),
+  });
+}
+
 function getResolver(): KeybindingResolver {
-  resolver ??= new KeybindingResolver(VSCODE_APP_BINDINGS, platform());
+  resolver ??= new KeybindingResolver([...defaultBindings(), ...useKeybindings.getState().user], platform());
   return resolver;
+}
+
+/** Rebuild the resolver after the profile or user bindings changed. */
+function invalidate(): void {
+  resolver = null;
+  useUi.setState({ chord: null });
+}
+
+useKeybindings.subscribe((s, prev) => {
+  if (s.user !== prev.user) invalidate();
+});
+useSettings.subscribe((s, prev) => {
+  if (
+    s.settings["keyboard.profile"] !== prev.settings["keyboard.profile"] ||
+    s.settings["keyboard.vimCtrlKeys"] !== prev.settings["keyboard.vimCtrlKeys"]
+  ) {
+    invalidate();
+  }
+});
+
+/** Pause global shortcuts (while recording a key in the keybinding editor). */
+let suspended = false;
+export function suspendShortcuts(on: boolean): void {
+  suspended = on;
+  getResolver().reset();
 }
 
 /** Display string for the first key bound to a command, if any. */
@@ -20,8 +55,13 @@ function context(): Record<string, boolean> {
   const active = document.activeElement;
   return {
     explorerFocus: !!active?.closest("[data-focus-zone='explorer']"),
-    editorFocus: !!active?.closest(".cm-editor"),
+    // The text area only: the find panel and other editor panels are not
+    // "the editor" for editing shortcuts such as Alt+Up.
+    editorFocus: !!active?.closest(".cm-content"),
+    findWidgetFocus: !!active?.closest(".cm-saras-find"),
+    searchFocus: !!active?.closest("[data-focus-zone='search']"),
     inputFocus: active instanceof HTMLInputElement || active instanceof HTMLTextAreaElement,
+    zenMode: useLayout.getState().zen,
   };
 }
 
@@ -32,7 +72,7 @@ function context(): Record<string, boolean> {
  */
 export function installKeyboard(): () => void {
   const onKey = (e: KeyboardEvent) => {
-    if (e.defaultPrevented || e.isComposing) return;
+    if (e.defaultPrevented || e.isComposing || suspended) return;
     if (isOverlayOpen()) return;
     const ctx = context();
     // Plain keys typed into text fields belong to the field.

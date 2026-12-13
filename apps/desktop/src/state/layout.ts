@@ -4,7 +4,7 @@ export const SIDEBAR_DEFAULT = 264;
 export const SIDEBAR_MIN = 170;
 export const SIDEBAR_MAX = 640;
 
-export type SidebarView = "explorer";
+export type SidebarView = "explorer" | "search" | "outline";
 
 export interface LayoutState {
   sidebarVisible: boolean;

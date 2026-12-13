@@ -13,7 +13,7 @@ describe("settings schema", () => {
       "editor.tabSize": 99,
       "editor.wordWrap": "yes",
       "editor.lineNumbers": "relative",
-      "keyboard.profile": "vim",
+      "keyboard.profile": "nano",
       "unknown.key": 1,
     });
     expect(settings["editor.tabSize"]).toBe(16);

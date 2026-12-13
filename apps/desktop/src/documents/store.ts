@@ -1,6 +1,7 @@
 import { create } from "zustand";
 import type { FileStamp, LineEnding, TextEncoding } from "@saras/shared-types";
 import { basename } from "../lib/paths";
+import { groupIds, leaf, type LayoutNode } from "./layoutTree";
 
 export type DocStatus = "loading" | "ready" | "error";
 
@@ -39,16 +40,60 @@ export interface ClosedDoc {
   path: string;
 }
 
+/** One editor group: an ordered set of tabs with one active tab. A document
+ *  can have tabs in several groups; it closes when its last tab closes. */
+export interface EditorGroup {
+  id: string;
+  tabs: string[];
+  activeId: string | null;
+}
+
+export const FIRST_GROUP = "g1";
+
 export interface DocsState {
   docs: Record<string, DocMeta>;
-  /** Tab order. */
-  order: string[];
+  groups: Record<string, EditorGroup>;
+  layout: LayoutNode;
+  /** The group with keyboard focus; new tabs open here. */
+  activeGroupId: string;
+  /** Derived: the active tab of the active group. */
   activeId: string | null;
   /** Recently closed files, most recent last. */
   closed: ClosedDoc[];
 }
 
-export const useDocs = create<DocsState>(() => ({ docs: {}, order: [], activeId: null, closed: [] }));
+export const useDocs = create<DocsState>(() => ({
+  docs: {},
+  groups: { [FIRST_GROUP]: { id: FIRST_GROUP, tabs: [], activeId: null } },
+  layout: leaf(FIRST_GROUP),
+  activeGroupId: FIRST_GROUP,
+  activeId: null,
+  closed: [],
+}));
+
+/** Recompute derived fields after changing groups. */
+export function derive<T extends Pick<DocsState, "groups" | "activeGroupId">>(s: T): T & { activeId: string | null } {
+  return { ...s, activeId: s.groups[s.activeGroupId]?.activeId ?? null };
+}
+
+export function activeGroup(): EditorGroup {
+  const s = useDocs.getState();
+  return s.groups[s.activeGroupId]!;
+}
+
+/** Groups that have a tab for `docId`, in layout order. */
+export function groupsOf(docId: string): string[] {
+  const s = useDocs.getState();
+  return groupIds(s.layout).filter((g) => s.groups[g]?.tabs.includes(docId));
+}
+
+/** All open document ids in layout order (each once). */
+export function allDocIds(): string[] {
+  const s = useDocs.getState();
+  const out = new Set<string>();
+  for (const g of groupIds(s.layout)) for (const id of s.groups[g]?.tabs ?? []) out.add(id);
+  return [...out];
+}
 
 export function getDoc(id: string): DocMeta | undefined {
   return useDocs.getState().docs[id];

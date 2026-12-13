@@ -1,10 +1,11 @@
 import { ENCODING_LABELS, type TextEncoding } from "@saras/shared-types";
-import { languageNames } from "@saras/editor";
-import { Clock, FileText, Terminal } from "lucide-react";
+import { bookmarkLines, documentSymbols, EditorSelection, languageNames } from "@saras/editor";
+import { Bookmark, Clock, FileText, Terminal } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { Button, Modal, Picker, ToastStack, type PickerItem } from "@saras/ui";
 import { openFile, reopenWithEncoding, setDocLanguage, setSaveEncoding, useDocs } from "../../documents";
 import { ipc } from "../../ipc/client";
+import { registry } from "../../state/docRegistry";
 import { shortcutFor } from "../../commands/keyboard";
 import { runCommand, useCommands } from "../../commands/registry";
 import { FileIcon, FolderIcon } from "../../lib/fileIcons";
@@ -13,6 +14,8 @@ import { closeOverlay, dismissToast, reportError, useUi } from "../../state/ui";
 import { openRecentFolder, useWorkspace } from "../../state/workspace";
 import { useSetting } from "../../settings/store";
 import { SettingsPanel } from "../settings/SettingsPanel";
+import { KeybindingsPanel } from "../settings/KeybindingsPanel";
+import { SymbolIcon } from "../outline/SymbolIcon";
 
 export function Overlays() {
   const overlay = useUi((s) => s.overlay);
@@ -24,7 +27,10 @@ export function Overlays() {
       <LanguagePicker open={overlay === "language"} />
       <EncodingPicker open={overlay === "encoding"} />
       <RecentFolderPicker open={overlay === "recentFolders"} />
+      <SymbolPicker open={overlay === "symbols"} />
+      <BookmarkPicker open={overlay === "bookmarks"} />
       <SettingsPanel open={overlay === "settings"} onClose={closeOverlay} />
+      <KeybindingsPanel open={overlay === "keybindings"} onClose={closeOverlay} />
       <DialogHost />
       <ToastStack toasts={toasts} onDismiss={dismissToast} />
     </>
@@ -116,6 +122,73 @@ function QuickOpen({ open }: { open: boolean }) {
       status={status && <span><Clock size={11} /> {status}</span>}
       onPick={(i) => void openFile(i.path)}
       emptyText={loading ? "Indexing…" : "No matching files"}
+    />
+  );
+}
+
+/** Move the focused editor's cursor to a position and reveal it. */
+function revealInEditor(pos: number) {
+  const view = registry.activeView();
+  if (!view) return;
+  view.dispatch({ selection: EditorSelection.cursor(pos), scrollIntoView: true });
+  view.focus();
+}
+
+interface PosItem extends PickerItem {
+  pos: number;
+}
+
+function SymbolPicker({ open }: { open: boolean }) {
+  const activeId = useDocs((s) => s.activeId);
+  const items = useMemo<PosItem[]>(() => {
+    if (!open || !activeId) return [];
+    const state = registry.state(activeId);
+    if (!state) return [];
+    return documentSymbols(state).map((sym, i) => ({
+      id: String(i),
+      pos: sym.nameFrom,
+      label: sym.name,
+      detail: sym.container.join(" › "),
+      hint: `${sym.kind} · line ${sym.line}`,
+      icon: <SymbolIcon kind={sym.kind} />,
+    }));
+  }, [open, activeId]);
+  return (
+    <Picker
+      open={open}
+      onClose={closeOverlay}
+      items={items}
+      placeholder="Go to symbol in editor"
+      matchText={(i) => i.label}
+      onPick={(i) => revealInEditor(i.pos)}
+      emptyText={
+        items.length === 0
+          ? "No symbols found. Symbols come from the syntax tree, which some languages (such as Batch and Fish) do not have."
+          : "No matching symbols"
+      }
+    />
+  );
+}
+
+function BookmarkPicker({ open }: { open: boolean }) {
+  const activeId = useDocs((s) => s.activeId);
+  const items = useMemo<PosItem[]>(() => {
+    if (!open || !activeId) return [];
+    const state = registry.state(activeId);
+    if (!state) return [];
+    return bookmarkLines(state).map((n) => {
+      const line = state.doc.line(n);
+      return { id: String(n), pos: line.from, label: line.text.trim().slice(0, 120) || "(empty line)", hint: `line ${n}`, icon: <Bookmark size={14} /> };
+    });
+  }, [open, activeId]);
+  return (
+    <Picker
+      open={open}
+      onClose={closeOverlay}
+      items={items}
+      placeholder="Go to bookmark"
+      onPick={(i) => revealInEditor(i.pos)}
+      emptyText={items.length === 0 ? "No bookmarks in this file. Toggle one with Ctrl+Alt+K." : "No matching bookmarks"}
     />
   );
 }

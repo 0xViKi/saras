@@ -5,14 +5,16 @@ import { registry } from "../../state/docRegistry";
 import { useSettings } from "../../settings/store";
 
 /**
- * Hosts the single CodeMirror view and swaps document buffers into it as
- * the active tab changes. The view is created once and survives tab
- * switches, so switching costs one `setState`, not an editor rebuild.
+ * Hosts one editor group's CodeMirror view and swaps document instances
+ * into it as the group's active tab changes. The view is created once and
+ * survives tab switches, so switching costs one `setState`, not an editor
+ * rebuild.
  */
-export function EditorHost({ docId, visible }: { docId: string | null; visible: boolean }) {
+export function EditorHost({ groupId, docId, visible }: { groupId: string; docId: string | null; visible: boolean }) {
   const parent = useRef<HTMLDivElement>(null);
   const view = useRef<EditorView | null>(null);
   const settings = useSettings((s) => s.settings);
+  const isActiveGroup = useDocs((s) => s.activeGroupId === groupId);
   const editable = useDocs((s) => {
     const d = docId ? s.docs[docId] : undefined;
     return d ? `${d.allowEdit}|${d.lossy}|${d.diskReadOnly}` : "";
@@ -24,34 +26,48 @@ export function EditorHost({ docId, visible }: { docId: string | null; visible: 
     const v = new EditorView({ parent: parent.current! });
     view.current = v;
     return () => {
-      registry.detachView(v);
+      registry.detachView(groupId, v);
       v.destroy();
       view.current = null;
     };
-  }, []);
+  }, [groupId]);
 
   useLayoutEffect(() => {
     const v = view.current;
     if (!v) return;
     if (!visible || !docId || !registry.has(docId)) {
-      registry.show(v, null);
+      registry.show(groupId, v, null);
       return;
     }
-    registry.show(v, docId);
+    registry.show(groupId, v, docId);
     v.dispatch({ effects: reconfigure(editorOptionsFor(getDoc(docId))) });
+    if (useDocs.getState().activeGroupId !== groupId) return;
     publishCursor(v.state);
     // Keep keyboard focus where the user is (e.g. navigating the explorer).
-    const focusInSidebar = document.activeElement?.closest("[data-focus-zone]");
-    if (!focusInSidebar) v.focus();
-  }, [docId, visible]);
+    const focusElsewhere = document.activeElement?.closest("[data-focus-zone]");
+    if (!focusElsewhere) v.focus();
+  }, [groupId, docId, visible]);
+
+  // Focus follows the active group when it changes (e.g. Ctrl+2).
+  const wasActive = useRef(isActiveGroup);
+  const shown = useRef({ docId, visible });
+  shown.current = { docId, visible };
+  useEffect(() => {
+    const became = isActiveGroup && !wasActive.current;
+    wasActive.current = isActiveGroup;
+    const v = view.current;
+    if (!became || !v || !shown.current.docId || !shown.current.visible) return;
+    publishCursor(v.state);
+    if (!v.hasFocus && !document.activeElement?.closest(".ui-modal, .ui-menu")) v.focus();
+  }, [isActiveGroup]);
 
   useEffect(() => {
     const v = view.current;
-    if (v && docId && visible && registry.displayedId() === docId) {
+    if (v && docId && visible && registry.displayedId(groupId) === docId) {
       v.dispatch({ effects: reconfigure(editorOptionsFor(getDoc(docId))) });
       v.requestMeasure();
     }
-  }, [settings, editable, docId, visible]);
+  }, [settings, editable, groupId, docId, visible]);
 
   return <div ref={parent} className="editor-host" hidden={!visible} />;
 }

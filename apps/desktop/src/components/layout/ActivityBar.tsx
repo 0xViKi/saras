@@ -1,8 +1,14 @@
-import { Files, Settings } from "lucide-react";
+import { Files, ListTree, Search, Settings } from "lucide-react";
 import { IconButton } from "@saras/ui";
 import { shortcutFor } from "../../commands/keyboard";
 import { runCommand } from "../../commands/registry";
 import { useLayout } from "../../state/layout";
+
+const VIEWS = [
+  { view: "explorer", label: "Explorer", command: "workbench.showExplorer", Icon: Files },
+  { view: "search", label: "Search", command: "workbench.showSearch", Icon: Search },
+  { view: "outline", label: "Outline", command: "workbench.showOutline", Icon: ListTree },
+] as const;
 
 export function ActivityBar() {
   const visible = useLayout((s) => s.sidebarVisible);
@@ -31,15 +37,18 @@ export function ActivityBar() {
           <circle cx="700" cy="740" r="52" fill="var(--ui-accent)" />
         </svg>
       </div>
-      <IconButton
-        size="lg"
-        label={withKey("Explorer", "workbench.showExplorer")}
-        active={visible && view === "explorer"}
-        className="activity-bar__item"
-        onClick={() => (visible && view === "explorer" ? runCommand("workbench.toggleSidebar") : runCommand("workbench.showExplorer"))}
-      >
-        <Files size={20} strokeWidth={1.6} />
-      </IconButton>
+      {VIEWS.map(({ view: v, label, command, Icon }) => (
+        <IconButton
+          key={v}
+          size="lg"
+          label={withKey(label, command)}
+          active={visible && view === v}
+          className="activity-bar__item"
+          onClick={() => (visible && view === v ? runCommand("workbench.toggleSidebar") : runCommand(command))}
+        >
+          <Icon size={20} strokeWidth={1.6} />
+        </IconButton>
+      ))}
       <div className="activity-bar__spacer" />
       <IconButton size="lg" label={withKey("Settings", "workbench.openSettings")} className="activity-bar__item" onClick={() => runCommand("workbench.openSettings")}>
         <Settings size={20} strokeWidth={1.6} />

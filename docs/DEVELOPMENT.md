@@ -68,6 +68,13 @@ derives `TS`:
 pnpm gen:types
 ```
 
+Time workspace search on a folder (release build; add `--regex` for a
+regular expression and `--no-ignore` to include ignored and hidden files):
+
+```bash
+cargo run --release -p saras-search --example search_bench -- <folder> <pattern>
+```
+
 Build a release bundle (`.deb`, `.rpm`, AppImage on Linux; NSIS and MSI on
 Windows):
 

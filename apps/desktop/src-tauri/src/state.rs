@@ -4,6 +4,7 @@ use saras_persistence::{RecentKind, Store};
 use saras_workspace::WorkspaceWatcher;
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 
 /// A file or folder dropped on the window, already granted.
@@ -19,6 +20,8 @@ pub struct AppState {
     pub access: AccessRegistry,
     pub store: Arc<Store>,
     watchers: Mutex<HashMap<PathBuf, WorkspaceWatcher>>,
+    /// The running workspace search: its id and cancel flag.
+    search: Mutex<Option<(u32, Arc<AtomicBool>)>>,
 }
 
 impl AppState {
@@ -31,6 +34,7 @@ impl AppState {
             access: AccessRegistry::new(),
             store: Arc::new(store),
             watchers: Mutex::new(HashMap::new()),
+            search: Mutex::new(None),
         }
     }
 
@@ -113,6 +117,27 @@ impl AppState {
     pub fn stop_watcher(&self, root: &Path) {
         if let Ok(mut w) = self.watchers.lock() {
             w.remove(root);
+        }
+    }
+
+    /// Register a new search, cancelling the one before it.
+    pub fn begin_search(&self, id: u32) -> Arc<AtomicBool> {
+        let flag = Arc::new(AtomicBool::new(false));
+        if let Ok(mut current) = self.search.lock() {
+            if let Some((_, previous)) = current.replace((id, flag.clone())) {
+                previous.store(true, Ordering::Relaxed);
+            }
+        }
+        flag
+    }
+
+    pub fn cancel_search(&self, id: u32) {
+        if let Ok(current) = self.search.lock() {
+            if let Some((running, flag)) = current.as_ref() {
+                if *running == id {
+                    flag.store(true, Ordering::Relaxed);
+                }
+            }
         }
     }
 

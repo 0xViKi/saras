@@ -1,10 +1,10 @@
 # Security model
 
-## Threat model (Phase 1)
+## Threat model
 
 The editor opens files that the user does not control: cloned
 repositories, downloads, logs. The main risk is content that escapes the
-webview, such as a crafted file or a future bug in a dependency. Phase 1
+webview, such as a crafted file or a future bug in a dependency. Saras
 reduces this by limiting what the webview can do, even if it were fully
 compromised:
 
@@ -74,12 +74,45 @@ session restore work without asking again.
   workspace root itself can never be renamed or deleted from the UI.
 - File content is never executed or evaluated.
 
+## Search and replace
+
+- `search_workspace` only searches inside a granted folder. The text of
+  open documents sent with a search is used only for paths that resolve
+  inside a grant; other paths are ignored.
+- `replace_in_files` checks the grant for every file, and rewrites a file
+  only if its stamp still matches the one the search saw. A file changed
+  since then is reported, not overwritten. Files with mixed line endings
+  or bytes that could not be decoded are skipped, so a replace cannot
+  normalise or corrupt them. The UI asks for confirmation first, and
+  open documents are changed in their editors, where undo works.
+- Search patterns use the Rust `regex` crate, which runs in linear time
+  (no catastrophic backtracking). Patterns are limited to 10,000 bytes
+  and 16 MB once compiled. Find in a file uses JavaScript regular
+  expressions on the current document only, with match counting stopped
+  after 40 ms.
+- Replacement text is inserted literally, except for capture-group
+  references in regex mode. Nothing is evaluated.
+
+## Settings and keybindings
+
+- Workspace settings are stored in Saras's database, keyed by folder,
+  not in a file inside the repository. Opening a folder therefore cannot
+  change settings, and a cloned repository cannot rebind keys.
+- Workspace settings cannot change application-wide settings (keyboard
+  profile, hot exit).
+- Imported settings and keybindings are validated against the schema and
+  the key grammar; anything invalid is dropped and reported. A keybinding
+  can only name a command; it cannot carry code.
+- The Vim `:e` command opens files only through the same access checks
+  as the explorer; Ex commands that run shell commands (`:!`) are not
+  implemented.
+
 ## Data at rest
 
 `saras.db` (SQLite) stores settings, recent paths, the session and
 hot-exit copies of unsaved buffers. Those copies are plain text, with the
 same exposure as the files themselves, in the user's app data directory.
-No secrets are stored in Phase 1. Later phases will store API keys and
+No secrets are stored yet. Later phases will store API keys and
 tokens in the OS keychain (Windows Credential Manager, Secret Service on
 Linux), never in SQLite or settings.
 

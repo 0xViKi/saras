@@ -1,13 +1,20 @@
-import { gotoLine, openSearchPanel } from "@saras/editor";
+import { adjacentBookmark, EDITOR_COMMANDS, EditorSelection, gotoLine, setBookmarksEffect, toggleBookmarkEffect } from "@saras/editor";
 import { serializeTheme } from "@saras/themes";
 import { getCurrentWebview } from "@tauri-apps/api/webview";
 import {
+  activateTabAt,
   allowEditing,
   closeAll,
+  closeAllInGroup,
   closeDoc,
+  closeGroup,
   closeOthers,
   closeSaved,
   cycleTab,
+  focusAdjacentGroup,
+  focusGroupAt,
+  moveEditorToSide,
+  splitEditor,
   getDoc,
   newUntitled,
   openFile,
@@ -21,7 +28,17 @@ import {
 } from "../documents";
 import { ipc, isNativeShell } from "../ipc/client";
 import { registry } from "../state/docRegistry";
+import { parseKeybindings, setUserBindings, useKeybindings } from "../state/keybindings";
 import { clampZoom, showSidebar, toggleSidebar, toggleZen, useLayout } from "../state/layout";
+import {
+  cancelSearch,
+  clearResults,
+  collapseAll as collapseSearchResults,
+  focusSearch,
+  replaceAll,
+  runSearch,
+  stepResult,
+} from "../state/search";
 import { ask, openOverlay, reportError, toast } from "../state/ui";
 import {
   closeFolder,
@@ -41,6 +58,128 @@ const active = () => useDocs.getState().activeId;
 const hasActive = () => active() !== null;
 const hasFolder = () => useWorkspace.getState().root !== null;
 const activeView = () => (hasActive() ? registry.activeView() : null);
+const multipleGroups = () => Object.keys(useDocs.getState().groups).length > 1;
+
+/** A planned feature that is not built yet says so instead of doing
+ *  nothing. */
+function notAvailable(feature: string, phase: string) {
+  return () => toast("info", `${feature} is not available yet`, `It is planned for ${phase}.`);
+}
+
+/** Commands that run a CodeMirror command on the focused editor. */
+function editorCommands(skip: ReadonlySet<string>): Command[] {
+  return Object.entries(EDITOR_COMMANDS)
+    .filter(([id]) => !skip.has(id))
+    .map(([id, def]) => ({
+      id,
+      title: def.title,
+      category: def.category,
+      enabled: () => !!activeView(),
+      run: () => {
+        const v = activeView();
+        if (!v) return;
+        def.run(v);
+        // Commands that open a panel (find) put focus in it; leave it there.
+        if (!v.dom.contains(document.activeElement)) v.focus();
+      },
+    }));
+}
+
+function navigationCommands(): Command[] {
+  const goBookmark = (dir: 1 | -1) => () => {
+    const v = activeView();
+    if (!v) return;
+    const pos = adjacentBookmark(v.state, dir);
+    if (pos === null) return toast("info", "No bookmarks in this file");
+    v.dispatch({ selection: EditorSelection.cursor(pos), scrollIntoView: true });
+  };
+  return [
+    { id: "editor.goToSymbol", title: "Go to Symbol in Editor…", category: "Go", enabled: () => !!activeView(), run: () => openOverlay("symbols") },
+    {
+      id: "editor.toggleBookmark",
+      title: "Toggle Bookmark",
+      category: "Go",
+      enabled: () => !!activeView(),
+      run: () => {
+        const v = activeView();
+        const id = active();
+        if (!v || !id) return;
+        // Every group showing the document gets the same bookmark.
+        registry.broadcast(id, [toggleBookmarkEffect.of(v.state.selection.main.head)]);
+      },
+    },
+    { id: "editor.nextBookmark", title: "Next Bookmark", category: "Go", enabled: () => !!activeView(), run: goBookmark(1) },
+    { id: "editor.previousBookmark", title: "Previous Bookmark", category: "Go", enabled: () => !!activeView(), run: goBookmark(-1) },
+    { id: "editor.listBookmarks", title: "Go to Bookmark…", category: "Go", enabled: () => !!activeView(), run: () => openOverlay("bookmarks") },
+    {
+      id: "editor.clearBookmarks",
+      title: "Clear Bookmarks in File",
+      category: "Go",
+      enabled: () => !!activeView(),
+      run: () => {
+        const id = active();
+        if (id) registry.broadcast(id, [setBookmarksEffect.of([])]);
+      },
+    },
+  ];
+}
+
+function groupCommands(): Command[] {
+  const focus = [1, 2, 3, 4, 5, 6, 7, 8].map<Command>((n) => ({
+    id: `editor.focusGroup${n}`,
+    title: `Focus Editor Group ${n}`,
+    category: "View",
+    palette: n <= 3,
+    run: () => {
+      const ids = Object.keys(useDocs.getState().groups);
+      // Ctrl+N on the first missing group splits to the right (as VS Code).
+      if (n === ids.length + 1 && hasActive()) splitEditor("right");
+      else focusGroupAt(n - 1);
+    },
+  }));
+  const tabs = [1, 2, 3, 4, 5, 6, 7, 8, 9].map<Command>((n) => ({
+    id: `editor.openTab${n}`,
+    title: `Open Editor at Position ${n}`,
+    category: "View",
+    palette: false,
+    run: () => activateTabAt(n - 1),
+  }));
+  return [
+    ...focus,
+    ...tabs,
+    { id: "editor.openLastTab", title: "Open Last Editor in Group", category: "View", palette: false, run: () => activateTabAt(-1) },
+    { id: "editor.splitRight", title: "Split Editor Right", category: "View", run: () => void splitEditor("right") },
+    { id: "editor.splitDown", title: "Split Editor Down", category: "View", run: () => void splitEditor("down") },
+    { id: "editor.splitLeft", title: "Split Editor Left", category: "View", run: () => void splitEditor("left") },
+    { id: "editor.splitUp", title: "Split Editor Up", category: "View", run: () => void splitEditor("up") },
+    { id: "editor.focusNextGroup", title: "Focus Next Editor Group", category: "View", enabled: multipleGroups, run: () => focusAdjacentGroup(1) },
+    { id: "editor.focusPreviousGroup", title: "Focus Previous Editor Group", category: "View", enabled: multipleGroups, run: () => focusAdjacentGroup(-1) },
+    { id: "editor.moveToRightGroup", title: "Move Editor into Right Group", category: "View", enabled: hasActive, run: () => moveEditorToSide("right", false) },
+    { id: "editor.moveToLeftGroup", title: "Move Editor into Left Group", category: "View", enabled: hasActive, run: () => moveEditorToSide("left", false) },
+    { id: "editor.moveToBelowGroup", title: "Move Editor into Group Below", category: "View", enabled: hasActive, run: () => moveEditorToSide("down", false) },
+    { id: "editor.copyToRightGroup", title: "Open Editor in Right Group", category: "View", enabled: hasActive, run: () => moveEditorToSide("right", true) },
+    { id: "editor.closeGroup", title: "Close Editor Group", category: "View", run: () => void closeGroup(useDocs.getState().activeGroupId) },
+    {
+      id: "editor.closeOtherGroups",
+      title: "Close Other Editor Groups",
+      category: "View",
+      enabled: multipleGroups,
+      run: async () => {
+        const keep = useDocs.getState().activeGroupId;
+        for (const g of Object.keys(useDocs.getState().groups)) {
+          if (g !== keep && !(await closeGroup(g))) return;
+        }
+      },
+    },
+    { id: "editor.closeAllInGroup", title: "Close All Editors in Group", category: "View", run: () => void closeAllInGroup() },
+    {
+      id: "workbench.toggleTabLayout",
+      title: "Toggle Vertical Tabs",
+      category: "View",
+      run: () => void setSetting("workbench.tabLayout", getSetting("workbench.tabLayout") === "vertical" ? "horizontal" : "vertical"),
+    },
+  ];
+}
 
 async function setZoom(z: number) {
   const zoom = clampZoom(z);
@@ -89,6 +228,37 @@ async function importSettingsFile() {
   toast(rejected.length ? "warning" : "success", "Settings imported", rejected.length ? `Ignored invalid values: ${rejected.join(", ")}` : undefined);
 }
 
+async function importKeybindingsFile() {
+  const [path] = await ipc.openFileDialog();
+  if (!path) return;
+  const file = await ipc.readTextFile(path);
+  let raw: unknown;
+  try {
+    raw = JSON.parse(file.content);
+  } catch {
+    toast("danger", "Not a valid keybindings file", "The file is not valid JSON.");
+    return;
+  }
+  const { bindings, rejected } = parseKeybindings(raw);
+  if (!bindings.length) {
+    toast("danger", "No keybindings imported", rejected.join("\n") || "The file has no entries.");
+    return;
+  }
+  const choice = await ask({
+    title: "Import keyboard shortcuts",
+    message: `Replace your ${useKeybindings.getState().user.length} keybinding changes with the ${bindings.length} in this file?`,
+    detail: rejected.length ? `${rejected.length} invalid entries will be skipped.` : undefined,
+    buttons: [
+      { value: "cancel", label: "Cancel", variant: "ghost" },
+      { value: "import", label: "Import", variant: "primary" },
+    ],
+    cancelValue: "cancel",
+  });
+  if (choice !== "import") return;
+  setUserBindings(bindings);
+  toast(rejected.length ? "warning" : "success", `Imported ${bindings.length} keybindings`, rejected.length ? rejected.join("\n") : undefined);
+}
+
 export function registerAppCommands(): () => void {
   const commands: Command[] = [
     // Workbench
@@ -97,7 +267,36 @@ export function registerAppCommands(): () => void {
     { id: "workbench.openSettings", title: "Open Settings", category: "Preferences", run: () => openOverlay("settings") },
     { id: "workbench.toggleSidebar", title: "Toggle Sidebar", category: "View", run: toggleSidebar },
     { id: "workbench.showExplorer", title: "Show Explorer", category: "View", run: () => showSidebar("explorer") },
+    {
+      id: "workbench.showSearch",
+      title: "Search: Find in Files",
+      category: "Search",
+      run: () => {
+        showSidebar("search");
+        focusSearch();
+      },
+    },
+    {
+      id: "workbench.replaceInFiles",
+      title: "Search: Replace in Files",
+      category: "Search",
+      run: () => {
+        showSidebar("search");
+        focusSearch({ replace: true });
+      },
+    },
+    { id: "search.nextResult", title: "Search: Go to Next Result", category: "Search", run: () => stepResult(1) },
+    { id: "search.previousResult", title: "Search: Go to Previous Result", category: "Search", run: () => stepResult(-1) },
+    { id: "search.refresh", title: "Search: Refresh", category: "Search", run: () => runSearch() },
+    { id: "search.cancel", title: "Search: Cancel", category: "Search", run: cancelSearch },
+    { id: "search.clear", title: "Search: Clear Results", category: "Search", run: clearResults },
+    { id: "search.collapseAll", title: "Search: Collapse All", category: "Search", run: collapseSearchResults },
+    { id: "search.replaceAll", title: "Search: Replace All in Files", category: "Search", run: replaceAll },
+    { id: "workbench.showOutline", title: "Show Outline", category: "View", run: () => showSidebar("outline") },
     { id: "workbench.toggleZenMode", title: "Toggle Zen Mode", category: "View", run: toggleZen },
+    { id: "workbench.exitZenMode", title: "Exit Zen Mode", category: "View", palette: false, run: () => useLayout.setState({ zen: false }), enabled: () => useLayout.getState().zen },
+    { id: "workbench.toggleTerminal", title: "Toggle Terminal", category: "View", run: notAvailable("The integrated terminal", "Phase 3") },
+    { id: "editor.formatDocument", title: "Format Document", category: "Edit", run: notAvailable("Formatting", "Phase 3") },
 
     // Files
     { id: "file.new", title: "New Untitled File", category: "File", run: () => void newUntitled() },
@@ -136,7 +335,7 @@ export function registerAppCommands(): () => void {
     { id: "editor.close", title: "Close Editor", category: "View", run: () => void closeDoc(active()!), enabled: hasActive },
     { id: "editor.closeAll", title: "Close All Editors", category: "View", run: () => void closeAll() },
     { id: "editor.closeOthers", title: "Close Other Editors", category: "View", run: () => void closeOthers(active()!), enabled: hasActive },
-    { id: "editor.closeSaved", title: "Close Saved Editors", category: "View", run: () => void closeSaved() },
+    { id: "editor.closeSaved", title: "Close Saved Editors in Group", category: "View", run: () => void closeSaved() },
     { id: "editor.reopenClosed", title: "Reopen Closed Editor", category: "View", run: reopenClosed },
     { id: "editor.nextTab", title: "Next Editor", category: "View", run: () => cycleTab(1) },
     { id: "editor.previousTab", title: "Previous Editor", category: "View", run: () => cycleTab(-1) },
@@ -144,16 +343,6 @@ export function registerAppCommands(): () => void {
     { id: "editor.allowEdit", title: "Allow Editing This File", category: "File", palette: false, run: () => allowEditing(active()!), enabled: hasActive },
 
     // Editing
-    {
-      id: "editor.find",
-      title: "Find / Replace in File",
-      category: "Edit",
-      enabled: () => !!activeView(),
-      run: () => {
-        const v = activeView();
-        if (v) openSearchPanel(v);
-      },
-    },
     {
       id: "editor.goToLine",
       title: "Go to Line…",
@@ -232,6 +421,14 @@ export function registerAppCommands(): () => void {
     },
 
     // Preferences
+    { id: "workbench.openKeybindings", title: "Open Keyboard Shortcuts", category: "Preferences", run: () => openOverlay("keybindings") },
+    {
+      id: "keybindings.export",
+      title: "Export Keyboard Shortcuts…",
+      category: "Preferences",
+      run: () => exportText("saras-keybindings.json", JSON.stringify(useKeybindings.getState().user, null, 2) + "\n"),
+    },
+    { id: "keybindings.import", title: "Import Keyboard Shortcuts…", category: "Preferences", run: importKeybindingsFile },
     { id: "settings.export", title: "Export Settings…", category: "Preferences", run: () => exportText("saras-settings.json", exportSettings()) },
     { id: "settings.import", title: "Import Settings…", category: "Preferences", run: importSettingsFile },
     {
@@ -243,6 +440,9 @@ export function registerAppCommands(): () => void {
         return exportText(`${t.id}.theme.json`, serializeTheme(t));
       },
     },
+    ...groupCommands(),
+    ...navigationCommands(),
   ];
-  return registerCommands(commands);
+  const defined = new Set(commands.map((c) => c.id));
+  return registerCommands([...commands, ...editorCommands(defined)]);
 }

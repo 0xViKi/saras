@@ -13,7 +13,7 @@ import { ask, reportError, toast } from "../state/ui";
 import { getSetting } from "../settings/store";
 import { applyLanguage } from "./buffers";
 import { languageForPath } from "./lifecycle";
-import { docTitle, getDoc, updateDoc, useDocs } from "./store";
+import { allDocIds, docTitle, getDoc, updateDoc, useDocs } from "./store";
 
 export interface SaveOptions {
   /** Always ask for a new path. */
@@ -185,8 +185,8 @@ function finishSave(id: string, path: string, stamp: FileStamp, snapshot: Text, 
 
 /** Save every modified document. Untitled ones prompt for a path. */
 export async function saveAll(): Promise<void> {
-  const { order, docs } = useDocs.getState();
-  for (const id of order) {
+  const { docs } = useDocs.getState();
+  for (const id of allDocIds()) {
     if (docs[id]?.dirty) {
       const ok = await saveDoc(id);
       if (!ok && !docs[id]?.path) return; // user cancelled a Save As

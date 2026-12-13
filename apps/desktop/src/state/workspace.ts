@@ -4,7 +4,7 @@ import { ipc } from "../ipc/client";
 import { isKind } from "../ipc/errors";
 import { basename, dirname, isWithin, join, rebase, samePath } from "../lib/paths";
 import { ask, reportError, toast } from "./ui";
-import { getSetting } from "../settings/store";
+import { getSetting, loadWorkspaceSettings } from "../settings/store";
 import { onPathDeleted, onPathMoved } from "../documents";
 
 export type EditState =
@@ -48,6 +48,9 @@ async function activate(info: WorkspaceInfo, expanded: string[] = []): Promise<v
   const prev = get().root;
   if (prev && !samePath(prev, info.root)) void ipc.closeFolder(prev).catch(() => {});
   set({ ...EMPTY, root: info.root, name: info.name, expanded: { [info.root]: true } });
+  // Before the explorer and editors render, so they use this folder's settings.
+  const rejected = await loadWorkspaceSettings(info.root);
+  if (rejected.length) toast("warning", "Some workspace settings were invalid and were ignored", rejected.join(", "));
   await loadDir(info.root);
   // Restore expanded folders, parents first.
   for (const p of [...expanded].sort((a, b) => a.length - b.length)) {
@@ -87,6 +90,7 @@ export function closeFolder(): void {
   const root = get().root;
   if (root) void ipc.closeFolder(root).catch(() => {});
   set({ ...EMPTY });
+  void loadWorkspaceSettings(null);
 }
 
 export async function refreshRecents(): Promise<void> {

@@ -25,7 +25,7 @@ enough.
 
 | Command | Arguments | Returns | Notes |
 |---|---|---|---|
-| `bootstrap` | – | `Bootstrap` | Global settings, session, recovery entries, recent folders and files, platform, path separator. One round trip at startup. |
+| `bootstrap` | – | `Bootstrap` | Global settings, user keybindings, session, recovery entries, recent folders and files, platform, path separator. One round trip at startup. |
 
 ## Files
 
@@ -72,11 +72,25 @@ represent fails with `unencodable`.
 | `rename_path` | `from`, `to` | `string` | in root (both). Never replaces an existing target. |
 | `delete_path` | `path`, `toTrash` | – | in root. The UI uses the trash unless the `files.deleteToTrash` setting is off. |
 
+## Search
+
+| Command | Arguments | Returns | Access |
+|---|---|---|---|
+| `search_workspace` | `root`, `query: SearchQuery`, `overrides: SearchOverride[]`, `searchId`, `onEvent: Channel<SearchEvent>` | `SearchSummary` | granted folder. Matches stream as `{ kind: "files", files: FileMatches[] }` batches (every 60 ms or 200 files). Starting a search cancels the previous one. `overrides` gives the text of open documents to search instead of the file on disk; paths that are not granted are ignored. Lines are 1-based, columns are UTF-16 units. |
+| `cancel_search` | `searchId` | – | Stops that search at the next file. |
+| `replace_in_files` | `query` (with `replacement`), `files: ReplaceFile[]` | `ReplaceResult[]` | granted, each file. A file is rewritten only if its stamp still matches the one from the search; otherwise the outcome is `changed`. Files with mixed line endings or undecodable bytes are `unsafe` and left alone. |
+
+`SearchQuery`: `pattern`, `isRegex`, `caseSensitive`, `wholeWord`,
+`include` / `exclude` (gitignore-syntax globs), `useIgnoreFiles`,
+`includeHidden`, `replacement` (in regex mode `$1` and `${name}` insert
+groups), `maxResults`, `maxFileBytes`. Patterns use the Rust `regex`
+syntax; they are limited to 10,000 bytes and 16 MB compiled.
+
 ## Storage
 
 | Command | Arguments | Returns | Notes |
 |---|---|---|---|
-| `get_settings` | `scope` | `object \| null` | `"global"` is the only scope used so far. |
+| `get_settings` | `scope` | `object \| null` | Scopes: `"global"` (user settings), `"workspace:<folder>"` (overrides for a folder), `"keybindings"` (`{ version, bindings }`). |
 | `put_settings` | `scope`, `value` | – | Must be a JSON object, at most 1 MB. |
 | `save_session` | `session` | – | Opaque JSON written by the UI. |
 | `list_recent` | `kind: "file" \| "folder"`, `limit?` | `RecentPath[]` | Newest first. Default limit 30, maximum 100. |

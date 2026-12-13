@@ -1,12 +1,35 @@
-import { createEditorState, DEFAULT_EDITOR_OPTIONS, EditorView, languageById, loadLanguage, reconfigure, setLanguage, type EditorOptions } from "@saras/editor";
+import {
+  createEditorState,
+  DEFAULT_EDITOR_OPTIONS,
+  EditorView,
+  languageById,
+  loadLanguage,
+  parseRulers,
+  reconfigure,
+  setKeyProfile,
+  setLanguage,
+  type EditorOptions,
+} from "@saras/editor";
 import type { EditorState, Extension } from "@saras/editor";
-import { registry } from "../state/docRegistry";
+import { registry, syncEdit } from "../state/docRegistry";
 import { useEditorStatus } from "../state/editorStatus";
+import { outlineDocChanged } from "../state/outline";
 import { getSetting } from "../settings/store";
-import { getDoc, isEditable, type DocMeta } from "./store";
+import { getDoc, isEditable, useDocs, type DocMeta } from "./store";
 import { onBufferChanged } from "./changes";
 
-/** Editor options for a document: global settings plus per-document state. */
+type LanguageSupport = Awaited<ReturnType<typeof loadLanguage>>;
+
+/** Loaded grammars by language id, so new instances (split views) get
+ *  highlighting immediately. */
+const loadedLanguages = new Map<string, LanguageSupport>();
+
+/** Editor-level part of the active keyboard profile (e.g. Vim). */
+let keyProfile: Extension = [];
+/** Extensions every buffer gets from the host (e.g. editor keymaps). */
+let hostKeymap: Extension = [];
+
+/** Editor options for a document: settings plus per-document state. */
 export function editorOptionsFor(doc: DocMeta | undefined): EditorOptions {
   return {
     ...DEFAULT_EDITOR_OPTIONS,
@@ -19,16 +42,39 @@ export function editorOptionsFor(doc: DocMeta | undefined): EditorOptions {
     autoCloseBrackets: getSetting("editor.autoCloseBrackets"),
     renderWhitespace: getSetting("editor.renderWhitespace") as EditorOptions["renderWhitespace"],
     foldGutter: getSetting("editor.foldGutter"),
+    autoIndent: getSetting("editor.autoIndent"),
+    indentGuides: getSetting("editor.indentGuides"),
+    activeIndentGuide: getSetting("editor.activeIndentGuide"),
+    rulers: parseRulers(getSetting("editor.rulers")),
+    minimap: getSetting("editor.minimap"),
+    cursorStyle: getSetting("editor.cursorStyle") as EditorOptions["cursorStyle"],
+    cursorBlinking: getSetting("editor.cursorBlinking"),
     autocomplete: getSetting("editor.autocomplete"),
+    suggestOnType: getSetting("editor.suggestOnType"),
+    suggestDelay: getSetting("editor.suggestDelay"),
+    acceptSuggestionOnEnter: getSetting("editor.acceptSuggestionOnEnter"),
+    wordBasedSuggestions: getSetting("editor.wordBasedSuggestions"),
+    snippetSuggestions: getSetting("editor.snippetSuggestions"),
     readOnly: doc ? !isEditable(doc) : false,
   };
 }
 
-function hostExtensions(id: string): Extension[] {
+function hostExtensions(id: string, groupId: string): Extension[] {
   return [
+    hostKeymap,
     EditorView.updateListener.of((u) => {
-      if (u.docChanged) onBufferChanged(id);
-      if ((u.selectionSet || u.docChanged) && registry.displayedId() === id) publishCursor(u.state);
+      let edited = false;
+      for (const tr of u.transactions) {
+        if (tr.docChanged && !tr.annotation(syncEdit)) {
+          edited = true;
+          registry.propagate(id, groupId, tr.changes);
+        }
+      }
+      if (edited) {
+        onBufferChanged(id);
+        outlineDocChanged(id);
+      }
+      if ((u.selectionSet || u.docChanged || u.focusChanged) && registry.isFocusedInstance(id, groupId)) publishCursor(u.state);
     }),
   ];
 }
@@ -43,31 +89,66 @@ export function publishCursor(state: EditorState): void {
   const tab = state.tabSize;
   let col = 0;
   for (const ch of line.text.slice(0, head - line.from)) col = ch === "\t" ? col + tab - (col % tab) : col + 1;
-  useEditorStatus.setState({ line: line.number, column: col + 1, selected, cursors: sel.ranges.length });
+  useEditorStatus.setState({ line: line.number, column: col + 1, selected, cursors: sel.ranges.length, head });
 }
 
-/** Create the buffer for a document and start loading its grammar. */
-export function createBuffer(id: string, text: string, doc: DocMeta, selection?: { anchor: number; head: number }): void {
-  let state = createEditorState({ doc: text, options: editorOptionsFor(doc), extensions: hostExtensions(id) });
-  if (selection) {
-    const len = state.doc.length;
-    state = state.update({
-      selection: { anchor: Math.min(selection.anchor, len), head: Math.min(selection.head, len) },
-    }).state;
-  }
-  registry.add(id, state, state.doc);
+function clampSelection(state: EditorState, selection: { anchor: number; head: number } | undefined): EditorState {
+  if (!selection) return state;
+  const len = state.doc.length;
+  return state.update({ selection: { anchor: Math.min(selection.anchor, len), head: Math.min(selection.head, len) } }).state;
+}
+
+function makeState(id: string, groupId: string, text: string, selection?: { anchor: number; head: number }): EditorState {
+  const doc = getDoc(id);
+  const languageId = doc?.languageId;
+  const state = createEditorState({
+    doc: text,
+    options: editorOptionsFor(doc),
+    language: languageId ? loadedLanguages.get(languageId) : null,
+    languageId,
+    keyProfile,
+    extensions: hostExtensions(id, groupId),
+  });
+  return clampSelection(state, selection);
+}
+
+registry.setFactory((id, groupId, text, from) => {
+  const main = from?.selection.main;
+  return makeState(id, groupId, text, main ? { anchor: main.anchor, head: main.head } : undefined);
+});
+
+/** Create the buffer for a document, with its first instance in
+ *  `groupId`, and start loading its grammar. */
+export function createBuffer(
+  id: string,
+  groupId: string,
+  text: string,
+  doc: DocMeta,
+  selection?: { anchor: number; head: number },
+): void {
+  // The factory reads metadata from the store, which may not hold `doc`
+  // yet; build the first state directly.
+  const state = clampSelection(
+    createEditorState({
+      doc: text,
+      options: editorOptionsFor(doc),
+      language: loadedLanguages.get(doc.languageId),
+      languageId: doc.languageId,
+      keyProfile,
+      extensions: hostExtensions(id, groupId),
+    }),
+    selection,
+  );
+  registry.add(id, groupId, state, state.doc);
   void applyLanguage(id, doc.languageId);
 }
 
-/** Replace a buffer's whole text (reload from disk), keeping the cursor. */
+/** Replace a buffer's whole text (reload from disk), keeping cursors. */
 export function resetBuffer(id: string, text: string, opts: { markSaved: boolean }): void {
   const doc = getDoc(id);
-  const old = registry.state(id);
-  if (!doc || !old) return;
-  const head = Math.min(old.selection.main.head, text.length);
-  let state = createEditorState({ doc: text, options: editorOptionsFor(doc), extensions: hostExtensions(id) });
-  state = state.update({ selection: { anchor: head } }).state;
-  registry.replace(id, state, opts.markSaved ? state.doc : registry.savedText(id));
+  if (!doc || !registry.has(id)) return;
+  const saved = registry.savedText(id);
+  registry.reset(id, text, (state) => (opts.markSaved || !saved ? state.doc : saved));
   void applyLanguage(id, doc.languageId);
 }
 
@@ -75,13 +156,32 @@ export function resetBuffer(id: string, text: string, opts: { markSaved: boolean
  *  language in the meantime. */
 export async function applyLanguage(id: string, languageId: string): Promise<void> {
   const support = await loadLanguage(languageById(languageId));
+  loadedLanguages.set(languageId, support);
   const doc = getDoc(id);
   if (!doc || doc.languageId !== languageId || !registry.has(id)) return;
-  registry.dispatch(id, { effects: setLanguage(support) });
+  registry.broadcast(id, [setLanguage(support, languageId)]);
+  outlineDocChanged(id);
 }
 
 /** Re-apply settings-derived options to a buffer. */
 export function refreshBufferOptions(id: string): void {
   if (!registry.has(id)) return;
-  registry.dispatch(id, { effects: reconfigure(editorOptionsFor(getDoc(id))) });
+  registry.broadcast(id, reconfigure(editorOptionsFor(getDoc(id))));
 }
+
+/** Install the editor part of a keyboard profile in every buffer. */
+export function setBufferKeyProfile(profile: Extension, ids: string[]): void {
+  keyProfile = profile;
+  for (const id of ids) registry.broadcast(id, [setKeyProfile(profile)]);
+}
+
+/** Set host keymaps for buffers created from now on. */
+export function setHostKeymap(ext: Extension): void {
+  hostKeymap = ext;
+}
+
+// The registry routes reads and edits to the focused group's instance.
+registry.setFocusedGroup(useDocs.getState().activeGroupId);
+useDocs.subscribe((s, prev) => {
+  if (s.activeGroupId !== prev.activeGroupId) registry.setFocusedGroup(s.activeGroupId);
+});
