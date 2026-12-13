@@ -94,6 +94,11 @@ pub fn run() {
             commands::git::git_remote,
             commands::git::git_cancel,
             commands::git::git_index_ids,
+            commands::lsp::lsp_resolve,
+            commands::lsp::lsp_start,
+            commands::lsp::lsp_send,
+            commands::lsp::lsp_stop,
+            commands::lsp::lsp_log,
         ])
         .build(tauri::generate_context!())
         .expect("error while building Saras")
@@ -101,6 +106,7 @@ pub fn run() {
             if let tauri::RunEvent::Exit = event {
                 // Shells must not outlive the window that started them.
                 app.state::<AppState>().terminals.kill_all();
+                app.state::<AppState>().lsp.kill_all();
             }
         });
 }

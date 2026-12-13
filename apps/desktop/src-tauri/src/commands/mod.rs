@@ -5,6 +5,7 @@
 pub mod files;
 pub mod git;
 pub mod large;
+pub mod lsp;
 pub mod search;
 pub mod store;
 pub mod terminal;

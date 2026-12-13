@@ -18,6 +18,8 @@ import type {
   GitRemoteOp,
   GitRepoInfo,
   GitStatus,
+  LspEvent,
+  ResolvedProgram,
   IndexProgress,
   LargeFileInfo,
   LargeOpened,
@@ -160,6 +162,17 @@ export const ipc = {
   gitRemote: (root: string, op: GitRemoteOp, setUpstream: string | null, opId: number) =>
     call<GitOutput>("git_remote", { root, op, setUpstream, opId }),
   gitCancel: (opId: number) => call<void>("git_cancel", { opId }),
+
+  // Language servers
+  lspResolve: (commands: string[]) => call<ResolvedProgram[]>("lsp_resolve", { commands }),
+  lspStart: (command: string, args: string[], root: string, onEvent: (e: LspEvent) => void) => {
+    const channel = new Channel<LspEvent>();
+    channel.onmessage = onEvent;
+    return call<number>("lsp_start", { command, args, root, onEvent: channel });
+  },
+  lspSend: (id: number, message: string) => call<void>("lsp_send", { id, message }),
+  lspStop: (id: number) => call<void>("lsp_stop", { id }),
+  lspLog: (id: number) => call<string>("lsp_log", { id }),
 
   // Local store
   getSettings: (scope: string) => call<Record<string, unknown> | null>("get_settings", { scope }),

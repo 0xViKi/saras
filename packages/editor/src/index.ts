@@ -14,12 +14,13 @@ export { sarasEditorTheme, sarasHighlightStyle } from "./theme";
 export { EditorView, type ViewUpdate } from "@codemirror/view";
 export {
   Annotation,
+  Compartment,
   EditorState,
   EditorSelection,
   StateEffect,
   Text,
   Transaction,
-  type ChangeSet,
+  ChangeSet,
   type ChangeSpec,
   type Extension,
   type TransactionSpec,
@@ -68,3 +69,4 @@ export {
   type LineChangeKind,
 } from "./changes";
 export { createDiffView, type DiffLayout, type DiffViewArgs, type DiffViewHandle } from "./diffView";
+export * from "./lsp";

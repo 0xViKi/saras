@@ -80,6 +80,7 @@ import {
 import { exportSettings, getSetting, importSettings, setSetting } from "../settings/store";
 import { activeTheme } from "../theme";
 import { registerCommands, type Command } from "./registry";
+import { lspCommands } from "../lsp/commands";
 
 const active = () => useDocs.getState().activeId;
 const gitReady = () => useGit.getState().phase === "ready";
@@ -415,7 +416,6 @@ export function registerAppCommands(): () => void {
       run: () => void inspectActiveFile(),
     },
     { id: "workbench.focusEditor", title: "Focus Active Editor", category: "View", run: () => activeView()?.focus(), enabled: () => !!activeView() },
-    { id: "editor.formatDocument", title: "Format Document", category: "Edit", run: notAvailable("Formatting", "Phase 3") },
 
     // Files
     { id: "file.new", title: "New Untitled File", category: "File", run: () => void newUntitled() },
@@ -562,6 +562,7 @@ export function registerAppCommands(): () => void {
     ...groupCommands(),
     ...navigationCommands(),
     ...gitCommands(),
+    ...lspCommands(),
   ];
   const defined = new Set(commands.map((c) => c.id));
   return registerCommands([...commands, ...editorCommands(defined)]);

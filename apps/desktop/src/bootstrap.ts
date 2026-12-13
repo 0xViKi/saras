@@ -8,6 +8,7 @@ import { getCurrentWindow } from "@tauri-apps/api/window";
 import { installKeyboard } from "./commands/keyboard";
 import { installGit, onGitFsChanges, refreshSoon } from "./state/git";
 import { installGitGutter } from "./state/gitGutter";
+import { installLsp } from "./lsp/manager";
 import { registerAppCommands } from "./commands/appCommands";
 import {
   checkDocsOnDisk,
@@ -43,6 +44,7 @@ export async function bootstrap(): Promise<() => Promise<void>> {
   installKeyboard();
   installGit();
   installGitGutter();
+  installLsp();
 
   return async () => {
     if (rejected.length) toast("warning", "Some settings were invalid and were reset", rejected.join(", "));

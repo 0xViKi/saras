@@ -1,5 +1,8 @@
 import { ENCODING_LABELS, LINE_ENDING_LABELS } from "@saras/shared-types";
-import { AlertTriangle, ArrowDown, ArrowUp, FolderClosed, GitBranch, Keyboard, Loader2 } from "lucide-react";
+import { AlertCircle, AlertTriangle, ArrowDown, ArrowUp, Braces, FolderClosed, GitBranch, Keyboard, Loader2, Play } from "lucide-react";
+import { docLspState, problemCounts, useLsp } from "../../lsp/manager";
+import { serverMenu, showInstallHelp, showProblems } from "../../lsp/commands";
+import type { DocMeta } from "../../documents";
 import { remoteOp, useGit } from "../../state/git";
 import { setLineEnding, useDocs } from "../../documents";
 import { runCommand } from "../../commands/registry";
@@ -49,6 +52,58 @@ function GitStatusItems() {
   );
 }
 
+function ProblemsItem() {
+  const problems = useLsp((s) => s.problems);
+  const started = useLsp((s) => Object.keys(s.servers).length > 0);
+  if (!started) return null;
+  const { errors, warnings } = problemCounts(problems);
+  return (
+    <Item onClick={showProblems} title={`${errors} errors, ${warnings} warnings. Click to show Problems.`}>
+      <span className="status-bar__problems" data-problem-counts={`${errors},${warnings}`}>
+        <AlertCircle size={12} className="is-error" /> {errors} <AlertTriangle size={12} className="is-warning" /> {warnings}
+      </span>
+    </Item>
+  );
+}
+
+function LspItem({ doc }: { doc: DocMeta }) {
+  // Re-render when servers, resolution or settings change.
+  useLsp((s) => s.servers);
+  useLsp((s) => s.resolved);
+  useSetting("lsp.enabled");
+  useSetting("lsp.servers");
+  const state = docLspState(doc);
+  if (state.kind === "off" || state.kind === "resolving") return null;
+  if (state.kind === "missing") {
+    return (
+      <Item onClick={() => void showInstallHelp(state.language, state.defs)} title={`No language server for ${state.language} was found. Click for how to install one.`}>
+        <span data-lsp-status="missing">
+          <Braces size={12} /> No language server
+        </span>
+      </Item>
+    );
+  }
+  const status = state.info?.status ?? "stopped";
+  const progress = state.info ? Object.values(state.info.progress) : [];
+  if (status === "stopped") {
+    return (
+      <Item onClick={() => void serverMenu()} title={`${state.def.name} is installed but not running. Click to start it. Language servers run code from your project.`}>
+        <span data-lsp-status="stopped">
+          <Play size={12} /> {state.def.name}
+        </span>
+      </Item>
+    );
+  }
+  return (
+    <Item onClick={() => void serverMenu()} title={status === "failed" ? `${state.def.name} failed: ${state.info?.error ?? ""}` : `${state.def.name} (${status}). Click for options.`}>
+      <span data-lsp-status={status}>
+        {status === "starting" || progress.length ? <Loader2 size={12} className="spin" /> : status === "failed" ? <AlertTriangle size={12} color="var(--ui-warning)" /> : <Braces size={12} />}{" "}
+        {progress.length ? `${state.def.name}: ${progress[0]}` : state.def.name}
+      </span>
+    </Item>
+  );
+}
+
 export function StatusBar() {
   const root = useWorkspace((s) => s.name);
   const doc = useDocs((s) => (s.activeId ? s.docs[s.activeId] : undefined));
@@ -69,6 +124,7 @@ export function StatusBar() {
           </Item>
         )}
         <GitStatusItems />
+        <ProblemsItem />
         {dirtyCount > 0 && <Item title="Documents with unsaved changes">{dirtyCount} unsaved</Item>}
         {vimMode && doc && (
           <span className={`status-bar__item status-bar__vim is-${vimMode.split(" ")[0]!.toLowerCase()}`} title="Vim mode" data-vim-mode={vimMode}>
@@ -100,6 +156,7 @@ export function StatusBar() {
             {doc.mixedLineEndings && <AlertTriangle size={12} color="var(--ui-warning)" />}
             {LINE_ENDING_LABELS[doc.lineEnding]}
           </Item>
+          <LspItem doc={doc} />
           <Item onClick={() => openOverlay("language")} title="Select language mode">
             {doc.languageId}
           </Item>

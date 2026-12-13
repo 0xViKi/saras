@@ -60,6 +60,11 @@ const COMMANDS: &[&str] = &[
     "git_remote",
     "git_cancel",
     "git_index_ids",
+    "lsp_resolve",
+    "lsp_start",
+    "lsp_send",
+    "lsp_stop",
+    "lsp_log",
 ];
 
 fn main() {

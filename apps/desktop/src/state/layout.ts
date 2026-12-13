@@ -8,7 +8,7 @@ export const PANEL_DEFAULT = 260;
 export const PANEL_MIN = 100;
 
 export type SidebarView = "explorer" | "search" | "scm" | "outline";
-export type PanelView = "terminal";
+export type PanelView = "terminal" | "problems";
 
 export interface LayoutState {
   sidebarVisible: boolean;

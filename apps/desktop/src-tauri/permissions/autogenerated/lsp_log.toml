@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-lsp-log"
+description = "Enables the lsp_log command without any pre-configured scope."
+commands.allow = ["lsp_log"]
+
+[[permission]]
+identifier = "deny-lsp-log"
+description = "Denies the lsp_log command without any pre-configured scope."
+commands.deny = ["lsp_log"]

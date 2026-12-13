@@ -67,6 +67,14 @@ export const VSCODE_BINDINGS: readonly Keybinding[] = [
   // Navigation
   { key: "mod+g", command: "editor.goToLine" },
   { key: "mod+shift+o", command: "editor.goToSymbol" },
+  { key: "mod+t", command: "workbench.showWorkspaceSymbols" },
+  { key: "f12", command: "editor.goToDefinition", when: E },
+  { key: "mod+f12", command: "editor.goToImplementation", when: E },
+  { key: "shift+f12", command: "editor.findReferences", when: E },
+  { key: "f2", command: "editor.rename", when: E },
+  { key: "f8", command: "editor.nextProblem", when: E },
+  { key: "shift+f8", command: "editor.previousProblem", when: E },
+  { key: "mod+shift+m", command: "workbench.showProblems" },
   { key: "mod+alt+k", command: "editor.toggleBookmark", when: E },
   { key: "alt+f5", command: "git.nextChange", when: E },
   { key: "shift+alt+f5", command: "git.previousChange", when: E },
@@ -89,6 +97,7 @@ export const VSCODE_BINDINGS: readonly Keybinding[] = [
   { key: "mod+]", command: "editor.indentLines", when: E },
   { key: "mod+[", command: "editor.outdentLines", when: E },
   { key: "ctrl+space", command: "editor.triggerSuggest", when: E },
+  { key: "mod+shift+space", command: "editor.triggerParameterHints", when: E },
   { key: "shift+alt+f", command: "editor.formatDocument", when: E },
 
   // Selection and multiple cursors

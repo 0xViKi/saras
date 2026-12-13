@@ -4,7 +4,7 @@ import { BUILTIN_THEMES } from "@saras/themes";
  * Declarative settings schema. The settings UI, validation and defaults are
  * all derived from this list, so adding a setting means adding one entry.
  */
-export type SettingCategory = "Appearance" | "Workbench" | "Editor" | "Suggestions" | "Files" | "Explorer" | "Search" | "Terminal" | "Source Control" | "Keyboard";
+export type SettingCategory = "Appearance" | "Workbench" | "Editor" | "Suggestions" | "Files" | "Explorer" | "Search" | "Terminal" | "Source Control" | "Language Servers" | "Keyboard";
 
 interface Base<K extends string, T> {
   key: K;
@@ -365,6 +365,33 @@ export const SETTINGS = [
     type: "boolean",
     default: false,
   },
+  {
+    key: "lsp.enabled",
+    category: "Language Servers",
+    title: "Enable language servers",
+    description: "Offer code intelligence (completion, hover, diagnostics, go to definition, rename) from language servers installed on this computer.",
+    type: "boolean",
+    default: true,
+  },
+  {
+    key: "lsp.autoStart",
+    category: "Language Servers",
+    title: "Start servers automatically",
+    description:
+      "Start a language server as soon as a file of its language opens. Language servers may run code from the project (build scripts, compiler plugins), so by default they start only when you choose Start in the status bar.",
+    type: "boolean",
+    default: false,
+  },
+  {
+    key: "lsp.servers",
+    category: "Language Servers",
+    title: "Server configuration",
+    description:
+      'JSON object that overrides or adds servers, e.g. {"typescript": {"command": "/full/path/typescript-language-server"}, "pylsp": {"enabled": false}, "my-server": {"command": "mylsp", "args": ["--stdio"], "languages": ["Ruby"]}}. Commands are program names on PATH or absolute paths.',
+    type: "string",
+    maxLength: 20000,
+    default: "",
+  },
 ] as const satisfies readonly SettingDef[];
 
 export type SettingKey = (typeof SETTINGS)[number]["key"];
@@ -377,7 +404,7 @@ export const DEFAULT_SETTINGS = Object.fromEntries(SETTINGS.map((s) => [s.key, s
 /** Settings that apply to the whole application and cannot be set per
  *  workspace (keyboard handling, how quitting works, programs to run). */
 // git.path names a program to run, so a folder's settings file must not set it.
-const APPLICATION_SCOPED = new Set<string>(["keyboard.profile", "keyboard.vimCtrlKeys", "files.hotExit", "git.path", "terminal.customShellPath", "terminal.customShellArgs"]);
+const APPLICATION_SCOPED = new Set<string>(["keyboard.profile", "keyboard.vimCtrlKeys", "files.hotExit", "git.path", "lsp.autoStart", "lsp.servers", "terminal.customShellPath", "terminal.customShellArgs"]);
 
 export function isApplicationScoped(key: string): boolean {
   return APPLICATION_SCOPED.has(key);

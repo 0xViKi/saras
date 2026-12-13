@@ -19,6 +19,8 @@ import { branchNameProblem } from "../../commands/appCommands";
 import { SettingsPanel } from "../settings/SettingsPanel";
 import { KeybindingsPanel } from "../settings/KeybindingsPanel";
 import { SymbolIcon } from "../outline/SymbolIcon";
+import { openLocation, workspaceSymbols, type SymbolHit } from "../../lsp/manager";
+import type { SymbolKind } from "@saras/editor";
 
 export function Overlays() {
   const overlay = useUi((s) => s.overlay);
@@ -34,6 +36,7 @@ export function Overlays() {
       <BookmarkPicker open={overlay === "bookmarks"} />
       <ShellPicker open={overlay === "shells"} />
       <BranchPicker open={overlay === "branches"} />
+      <WorkspaceSymbolPicker open={overlay === "workspaceSymbols"} />
       <SettingsPanel open={overlay === "settings"} onClose={closeOverlay} />
       <KeybindingsPanel open={overlay === "keybindings"} onClose={closeOverlay} />
       <DialogHost />
@@ -277,6 +280,83 @@ function BranchPicker({ open }: { open: boolean }) {
         else if (i.hint !== "current") void checkout(i.name, i.remote);
       }}
       emptyText={error ?? (branches === null ? "Reading branches…" : "No branches")}
+    />
+  );
+}
+
+/** LSP SymbolKind numbers -> outline icon kinds. */
+const LSP_SYMBOL_KINDS: Record<number, SymbolKind> = {
+  2: "module",
+  3: "module",
+  4: "module",
+  5: "class",
+  6: "method",
+  7: "property",
+  8: "property",
+  9: "method",
+  10: "enum",
+  11: "interface",
+  12: "function",
+  13: "variable",
+  14: "constant",
+  22: "constant",
+  23: "class",
+  26: "type",
+};
+
+interface WorkspaceSymbolItem extends PickerItem {
+  hit: SymbolHit;
+}
+
+function WorkspaceSymbolPicker({ open }: { open: boolean }) {
+  const root = useWorkspace((s) => s.root);
+  const [items, setItems] = useState<WorkspaceSymbolItem[]>([]);
+  const [status, setStatus] = useState<string>("Type to search symbols");
+  const seq = useMemo(() => ({ n: 0, timer: 0 as ReturnType<typeof setTimeout> | 0 }), []);
+  const onQuery = useCallback(
+    (q: string) => {
+      const n = ++seq.n;
+      if (seq.timer) clearTimeout(seq.timer);
+      if (!q.trim()) {
+        setItems([]);
+        setStatus("Type to search symbols");
+        return;
+      }
+      setStatus("Searching…");
+      seq.timer = setTimeout(() => {
+        void workspaceSymbols(q.trim()).then(({ hits, servers }) => {
+          if (n !== seq.n) return;
+          setItems(
+            hits
+              .filter((h) => h.path)
+              .map((h, i) => {
+                const rel = root && h.path!.startsWith(root) ? h.path!.slice(root.length + 1) : h.path!;
+                return {
+                  id: `${i}:${h.uri}:${h.name}`,
+                  label: h.name,
+                  detail: [h.container, rel].filter(Boolean).join(" · "),
+                  icon: <SymbolIcon kind={LSP_SYMBOL_KINDS[h.kind] ?? "variable"} />,
+                  hit: h,
+                };
+              }),
+          );
+          setStatus(servers ? `${hits.length} symbols` : "No running language server can search workspace symbols");
+        });
+      }, 150);
+    },
+    [root, seq],
+  );
+  return (
+    <Picker
+      open={open}
+      onClose={closeOverlay}
+      items={items}
+      unfiltered
+      onQueryChange={onQuery}
+      status={status}
+      placeholder="Go to symbol in workspace"
+      onPick={(i) => void openLocation(i.hit.path!, i.hit.range)}
+      emptyText={status === "Searching…" ? "Searching…" : "No matching symbols"}
     />
   );
 }

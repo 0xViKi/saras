@@ -72,6 +72,11 @@
     "allow-git-create-branch",
     "allow-git-remote",
     "allow-git-cancel",
-    "allow-git-index-ids"
+    "allow-git-index-ids",
+    "allow-lsp-resolve",
+    "allow-lsp-start",
+    "allow-lsp-send",
+    "allow-lsp-stop",
+    "allow-lsp-log"
   ]
 }

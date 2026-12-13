@@ -83,3 +83,7 @@ export type { GitOutput } from "./generated/GitOutput";
 export type { GitRemoteOp } from "./generated/GitRemoteOp";
 export type { GitRepoInfo } from "./generated/GitRepoInfo";
 export type { GitStatus } from "./generated/GitStatus";
+
+// Language servers
+export type { LspEvent } from "./generated/LspEvent";
+export type { ResolvedProgram } from "./generated/ResolvedProgram";

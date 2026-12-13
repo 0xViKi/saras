@@ -27,6 +27,7 @@ pub struct AppState {
     pub terminals: TerminalManager,
     large: Mutex<(u32, HashMap<u32, Arc<LargeSession>>)>,
     pub git: crate::commands::git::SharedGit,
+    pub lsp: saras_lsp::LspManager,
 }
 
 impl AppState {
@@ -43,6 +44,7 @@ impl AppState {
             terminals: TerminalManager::new(),
             large: Mutex::new((0, HashMap::new())),
             git: Default::default(),
+            lsp: saras_lsp::LspManager::new(),
         }
     }
 

@@ -2921,6 +2921,7 @@ dependencies = [
  "saras-file-service",
  "saras-git",
  "saras-large-file",
+ "saras-lsp",
  "saras-persistence",
  "saras-search",
  "saras-terminal",
@@ -2976,6 +2977,17 @@ dependencies = [
  "saras-search",
  "serde",
  "tempfile",
+ "tracing",
+ "ts-rs",
+]
+
+[[package]]
+name = "saras-lsp"
+version = "0.1.0"
+dependencies = [
+ "saras-core",
+ "serde",
+ "serde_json",
  "tracing",
  "ts-rs",
 ]

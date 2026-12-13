@@ -1753,6 +1753,107 @@
   display: flex;
 }
 
+.panel__view {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+}
+.panel__view[hidden] {
+  display: none;
+}
+.panel__badge {
+  display: inline-block;
+  margin-left: 6px;
+  padding: 0 5px;
+  border-radius: 8px;
+  background: var(--ui-accent);
+  color: var(--ui-on-accent);
+  font-size: 10px;
+  letter-spacing: 0;
+  line-height: 15px;
+}
+
+/* ---- Problems ----------------------------------------------------------- */
+
+.problems {
+  flex: 1;
+  min-width: 0;
+  overflow: auto;
+  padding: 4px 0;
+  font-size: 12.5px;
+}
+.problems--empty {
+  padding: 12px 16px;
+  color: var(--ui-text-muted);
+}
+.problems__file,
+.problems__row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  width: 100%;
+  border: none;
+  background: none;
+  color: var(--ui-text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  height: 22px;
+  padding: 0 10px;
+  white-space: nowrap;
+}
+.problems__row {
+  padding-left: 32px;
+}
+.problems__file:hover,
+.problems__row:hover {
+  background: var(--ui-hover);
+}
+.problems__file:focus-visible,
+.problems__row:focus-visible {
+  outline: 1px solid var(--ui-focus-ring);
+  outline-offset: -1px;
+}
+.problems__name {
+  font-weight: 600;
+}
+.problems__dir,
+.problems__source,
+.problems__pos {
+  color: var(--ui-text-muted);
+  font-size: 11.5px;
+}
+.problems__dir {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.problems__count {
+  margin-left: auto;
+  padding: 0 6px;
+  border-radius: 8px;
+  background: var(--ui-hover);
+  font-size: 11px;
+}
+.problems__message {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  min-width: 0;
+}
+.problems__icon {
+  flex: none;
+}
+.problems__icon.is-error,
+.status-bar__problems .is-error {
+  color: var(--ui-danger);
+}
+.problems__icon.is-warning,
+.status-bar__problems .is-warning {
+  color: var(--ui-warning);
+}
+.problems__icon.is-info {
+  color: var(--ui-accent);
+}
+
 /* ---- Terminal ----------------------------------------------------------- */
 
 .terminal-view {
