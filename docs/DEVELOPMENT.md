@@ -1,0 +1,136 @@
+# Development
+
+## Toolchain
+
+| Tool | Version used |
+|---|---|
+| Rust | stable (1.97 tested), pinned via `rust-toolchain.toml` |
+| Node.js | 22 LTS (22.23 tested) |
+| pnpm | 10 (10.28 tested) |
+
+### Linux system packages (Debian/Ubuntu)
+
+```bash
+sudo apt-get install -y libwebkit2gtk-4.1-dev libgtk-3-dev librsvg2-dev libayatana-appindicator3-dev libssl-dev libxdo-dev build-essential pkg-config file
+```
+
+Fedora and Arch package names are listed in the
+[Tauri prerequisites](https://v2.tauri.app/start/prerequisites/).
+
+### Windows
+
+Install the Microsoft C++ Build Tools ("Desktop development with C++") and
+make sure the WebView2 runtime is present (it ships with Windows 10 21H2+
+and Windows 11). Windows builds have **not** been tested yet.
+
+## Common tasks
+
+Install dependencies:
+
+```bash
+pnpm install
+```
+
+Run the desktop app with hot reload:
+
+```bash
+pnpm dev
+```
+
+Typecheck all TypeScript packages:
+
+```bash
+pnpm typecheck
+```
+
+Run the frontend unit tests (Vitest):
+
+```bash
+pnpm test
+```
+
+Run the Rust tests:
+
+```bash
+pnpm test:rust
+```
+
+Lint Rust (clippy with warnings as errors, plus a rustfmt check):
+
+```bash
+pnpm lint:rust
+```
+
+Regenerate the TypeScript IPC types after changing a Rust type that
+derives `TS`:
+
+```bash
+pnpm gen:types
+```
+
+Build a release bundle (`.deb`, `.rpm`, AppImage on Linux; NSIS and MSI on
+Windows):
+
+```bash
+pnpm build
+```
+
+## End-to-end tests
+
+The e2e suite drives the real application through
+[tauri-driver](https://v2.tauri.app/develop/tests/webdriver/) and
+WebdriverIO. It runs on Linux (WebKitWebDriver). tauri-driver does not
+support macOS.
+
+One-time setup:
+
+```bash
+cargo install tauri-driver --locked
+```
+
+```bash
+sudo apt-get install -y webkit2gtk-driver xvfb
+```
+
+Build the debug binary, then run the suite:
+
+```bash
+cd apps/desktop && pnpm tauri build --debug --no-bundle
+```
+
+```bash
+pnpm test:e2e
+```
+
+Each test gets its own temporary home, XDG directories and database, so
+the suite never touches your real settings. If `DISPLAY` is not set, the
+harness starts Xvfb itself. Set `SARAS_BINARY` to test a different build.
+
+Known WebKitWebDriver quirk: it can drop a repeated keystroke ("gamma"
+arrives as "gama"). Test strings avoid doubled letters.
+
+## Logging
+
+The Rust side logs with `tracing`. Set `SARAS_LOG` to a filter, for
+example:
+
+```bash
+SARAS_LOG=saras=debug,saras_file_service=trace pnpm dev
+```
+
+## Data location
+
+The SQLite database (`saras.db`) lives in the Tauri app data directory:
+`~/.local/share/dev.saras.workstation/` on Linux and
+`%APPDATA%\dev.saras.workstation\` on Windows. Deleting it resets
+settings, recents, the session and hot-exit recovery data.
+
+## Coding conventions
+
+- Rust: `unsafe_code = "forbid"` workspace-wide, clippy `all` as warnings
+  (errors in `pnpm lint:rust`), rustfmt with `max_width = 100`.
+- TypeScript: `strict`, `noUncheckedIndexedAccess`,
+  `verbatimModuleSyntax`. Packages are consumed as TypeScript source, so
+  there is no per-package build step.
+- A user-visible feature that is not implemented must be shown as
+  unavailable, never faked.

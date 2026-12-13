@@ -1,0 +1,13 @@
+{
+  "name": "@saras/e2e",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "End-to-end tests that drive the real desktop binary through tauri-driver (WebDriver).",
+  "scripts": {
+    "test": "node --test --test-concurrency=1 specs/*.e2e.mjs"
+  },
+  "devDependencies": {
+    "webdriverio": "^9.33.1"
+  }
+}

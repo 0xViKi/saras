@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-put-recovery"
+description = "Enables the put_recovery command without any pre-configured scope."
+commands.allow = ["put_recovery"]
+
+[[permission]]
+identifier = "deny-put-recovery"
+description = "Denies the put_recovery command without any pre-configured scope."
+commands.deny = ["put_recovery"]

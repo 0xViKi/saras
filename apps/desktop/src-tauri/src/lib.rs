@@ -1,0 +1,71 @@
+//! Saras desktop shell: wires the service crates to the webview through
+//! Tauri commands and events. Business logic lives in the `crates/`; this
+//! crate only adapts it (argument validation, access checks, threading).
+
+mod commands;
+mod error;
+mod state;
+
+use state::AppState;
+use tauri::{Emitter, Manager};
+
+pub use error::CommandError;
+
+pub fn run() {
+    init_logging();
+    tauri::Builder::default()
+        .plugin(tauri_plugin_dialog::init())
+        .setup(|app| {
+            let data_dir = app.path().app_data_dir()?;
+            let state = AppState::open(&data_dir.join("saras.db"))?;
+            tracing::info!(dir = %data_dir.display(), "application data directory");
+            app.manage(state);
+            Ok(())
+        })
+        .on_window_event(|window, event| {
+            // Files dropped from the OS: the drop is the user's choice, so
+            // grant them before telling the front-end.
+            if let tauri::WindowEvent::DragDrop(tauri::DragDropEvent::Drop { paths, .. }) = event {
+                let state = window.state::<AppState>();
+                let granted = state.grant_dropped(paths);
+                if !granted.is_empty() {
+                    let _ = window.emit("open-paths", granted);
+                }
+            }
+        })
+        .invoke_handler(tauri::generate_handler![
+            commands::bootstrap,
+            commands::workspace::open_folder_dialog,
+            commands::workspace::open_recent_folder,
+            commands::workspace::close_folder,
+            commands::workspace::list_dir,
+            commands::workspace::create_file,
+            commands::workspace::create_dir,
+            commands::workspace::rename_path,
+            commands::workspace::delete_path,
+            commands::workspace::list_workspace_files,
+            commands::files::open_file_dialog,
+            commands::files::save_as_dialog,
+            commands::files::read_text_file,
+            commands::files::write_text_file,
+            commands::files::stat_file,
+            commands::store::get_settings,
+            commands::store::put_settings,
+            commands::store::save_session,
+            commands::store::list_recent,
+            commands::store::remove_recent,
+            commands::store::put_recovery,
+            commands::store::delete_recovery,
+        ])
+        .run(tauri::generate_context!())
+        .expect("error while running Saras");
+}
+
+fn init_logging() {
+    use tracing_subscriber::EnvFilter;
+    let filter = EnvFilter::try_from_env("SARAS_LOG").unwrap_or_else(|_| EnvFilter::new("info"));
+    let _ = tracing_subscriber::fmt()
+        .with_env_filter(filter)
+        .with_target(false)
+        .try_init();
+}
