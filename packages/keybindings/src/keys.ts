@@ -149,3 +149,27 @@ function formatPart(p: string, platform: Platform): string {
   };
   return names[p] ?? (p.length === 1 ? p.toUpperCase() : p[0]!.toUpperCase() + p.slice(1));
 }
+
+/** Named (non-character) keys a binding may use. */
+const NAMED_KEYS = new Set([
+  "enter", "escape", "tab", "space", "backspace", "delete", "insert", "home", "end",
+  "pageup", "pagedown", "arrowup", "arrowdown", "arrowleft", "arrowright",
+  "contextmenu", "pause", "printscreen", "scrolllock", "capslock", "numlock",
+  ...Array.from({ length: 24 }, (_, i) => `f${i + 1}`),
+]);
+
+/** True if `binding` parses and every stroke names a real key: one
+ *  character or a named key such as "f5" or "pageup". */
+export function isValidBinding(binding: string, platform: Platform): boolean {
+  let canonical: string;
+  try {
+    canonical = normalizeBinding(binding, platform);
+  } catch {
+    return false;
+  }
+  const strokes = canonical.split(" ");
+  return strokes.length <= 4 && strokes.every((s) => {
+    const key = s.split("+").pop() ?? "";
+    return [...key].length === 1 || NAMED_KEYS.has(key);
+  });
+}

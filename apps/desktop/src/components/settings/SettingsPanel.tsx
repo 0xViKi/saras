@@ -1,7 +1,6 @@
 import { RotateCcw, Search, X } from "lucide-react";
 import { useMemo, useState } from "react";
 import { BUILTIN_THEMES, type Theme } from "@saras/themes";
-import { formatBinding, VSCODE_BINDINGS, normalizeBinding } from "@saras/keybindings";
 import { Button, IconButton, Kbd, Modal, Select, Switch, TextInput } from "@saras/ui";
 import { runCommand, useCommands } from "../../commands/registry";
 import { platform } from "../../lib/platform";
@@ -227,20 +226,14 @@ function ThemeGallery() {
 }
 
 function ShortcutList() {
-  const commands = useCommands((s) => s.commands);
-  const p = platform();
   return (
     <div className="shortcut-list">
       <p className="settings__note">
-        Application shortcuts for the VS Code profile. Editing a shortcut, and the Vim and Emacs profiles, are not available yet.
+        View, change, add and remove keyboard shortcuts, search by key, and import or export them in the Keyboard Shortcuts editor.
       </p>
-      {VSCODE_BINDINGS.map((b) => (
-        <div key={`${b.key}-${b.command}`} className="shortcut-list__row">
-          <span>{commands[b.command]?.title ?? b.command}</span>
-          <span className="shortcut-list__when">{b.when ? `when ${b.when}` : ""}</span>
-          <Kbd>{formatBinding(normalizeBinding(b.key, p), p)}</Kbd>
-        </div>
-      ))}
+      <Button size="sm" onClick={() => void runCommand("workbench.openKeybindings")}>
+        Open Keyboard Shortcuts
+      </Button>
     </div>
   );
 }

@@ -3,6 +3,7 @@ import { AlertTriangle, FolderClosed, Keyboard } from "lucide-react";
 import { setLineEnding, useDocs } from "../../documents";
 import { runCommand } from "../../commands/registry";
 import { useEditorStatus } from "../../state/editorStatus";
+import { useVimMode } from "../../state/keyProfile";
 import { openOverlay, useUi } from "../../state/ui";
 import { useWorkspace } from "../../state/workspace";
 import { useSetting } from "../../settings/store";
@@ -21,6 +22,7 @@ export function StatusBar() {
   const doc = useDocs((s) => (s.activeId ? s.docs[s.activeId] : undefined));
   const dirtyCount = useDocs((s) => Object.values(s.docs).filter((d) => d.dirty).length);
   const chord = useUi((s) => s.chord);
+  const vimMode = useVimMode((s) => s.mode);
   const cursor = useEditorStatus();
   const tabSize = useSetting("editor.tabSize");
   const spaces = useSetting("editor.insertSpaces");
@@ -35,6 +37,11 @@ export function StatusBar() {
           </Item>
         )}
         {dirtyCount > 0 && <Item title="Documents with unsaved changes">{dirtyCount} unsaved</Item>}
+        {vimMode && doc && (
+          <span className={`status-bar__item status-bar__vim is-${vimMode.split(" ")[0]!.toLowerCase()}`} title="Vim mode" data-vim-mode={vimMode}>
+            -- {vimMode} --
+          </span>
+        )}
         {chord && (
           <Item title="Waiting for the second key of a chord">
             <Keyboard size={13} /> {chord} …

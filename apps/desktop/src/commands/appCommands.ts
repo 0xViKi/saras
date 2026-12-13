@@ -28,6 +28,7 @@ import {
 } from "../documents";
 import { ipc, isNativeShell } from "../ipc/client";
 import { registry } from "../state/docRegistry";
+import { parseKeybindings, setUserBindings, useKeybindings } from "../state/keybindings";
 import { clampZoom, showSidebar, toggleSidebar, toggleZen, useLayout } from "../state/layout";
 import {
   cancelSearch,
@@ -158,6 +159,18 @@ function groupCommands(): Command[] {
     { id: "editor.moveToBelowGroup", title: "Move Editor into Group Below", category: "View", enabled: hasActive, run: () => moveEditorToSide("down", false) },
     { id: "editor.copyToRightGroup", title: "Open Editor in Right Group", category: "View", enabled: hasActive, run: () => moveEditorToSide("right", true) },
     { id: "editor.closeGroup", title: "Close Editor Group", category: "View", run: () => void closeGroup(useDocs.getState().activeGroupId) },
+    {
+      id: "editor.closeOtherGroups",
+      title: "Close Other Editor Groups",
+      category: "View",
+      enabled: multipleGroups,
+      run: async () => {
+        const keep = useDocs.getState().activeGroupId;
+        for (const g of Object.keys(useDocs.getState().groups)) {
+          if (g !== keep && !(await closeGroup(g))) return;
+        }
+      },
+    },
     { id: "editor.closeAllInGroup", title: "Close All Editors in Group", category: "View", run: () => void closeAllInGroup() },
     {
       id: "workbench.toggleTabLayout",
@@ -213,6 +226,37 @@ async function importSettingsFile() {
   if (choice !== "import") return;
   const rejected = importSettings(parsed);
   toast(rejected.length ? "warning" : "success", "Settings imported", rejected.length ? `Ignored invalid values: ${rejected.join(", ")}` : undefined);
+}
+
+async function importKeybindingsFile() {
+  const [path] = await ipc.openFileDialog();
+  if (!path) return;
+  const file = await ipc.readTextFile(path);
+  let raw: unknown;
+  try {
+    raw = JSON.parse(file.content);
+  } catch {
+    toast("danger", "Not a valid keybindings file", "The file is not valid JSON.");
+    return;
+  }
+  const { bindings, rejected } = parseKeybindings(raw);
+  if (!bindings.length) {
+    toast("danger", "No keybindings imported", rejected.join("\n") || "The file has no entries.");
+    return;
+  }
+  const choice = await ask({
+    title: "Import keyboard shortcuts",
+    message: `Replace your ${useKeybindings.getState().user.length} keybinding changes with the ${bindings.length} in this file?`,
+    detail: rejected.length ? `${rejected.length} invalid entries will be skipped.` : undefined,
+    buttons: [
+      { value: "cancel", label: "Cancel", variant: "ghost" },
+      { value: "import", label: "Import", variant: "primary" },
+    ],
+    cancelValue: "cancel",
+  });
+  if (choice !== "import") return;
+  setUserBindings(bindings);
+  toast(rejected.length ? "warning" : "success", `Imported ${bindings.length} keybindings`, rejected.length ? rejected.join("\n") : undefined);
 }
 
 export function registerAppCommands(): () => void {
@@ -377,6 +421,14 @@ export function registerAppCommands(): () => void {
     },
 
     // Preferences
+    { id: "workbench.openKeybindings", title: "Open Keyboard Shortcuts", category: "Preferences", run: () => openOverlay("keybindings") },
+    {
+      id: "keybindings.export",
+      title: "Export Keyboard Shortcuts…",
+      category: "Preferences",
+      run: () => exportText("saras-keybindings.json", JSON.stringify(useKeybindings.getState().user, null, 2) + "\n"),
+    },
+    { id: "keybindings.import", title: "Import Keyboard Shortcuts…", category: "Preferences", run: importKeybindingsFile },
     { id: "settings.export", title: "Export Settings…", category: "Preferences", run: () => exportText("saras-settings.json", exportSettings()) },
     { id: "settings.import", title: "Import Settings…", category: "Preferences", run: importSettingsFile },
     {

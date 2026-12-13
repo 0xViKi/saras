@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { evaluateWhen, formatBinding, KeybindingResolver, normalizeBinding, strokeFromEvent, VSCODE_BINDINGS } from "./index";
+import { evaluateWhen, formatBinding, KeybindingResolver, normalizeBinding, profileBindings, strokeFromEvent, VSCODE_BINDINGS } from "./index";
 
 const ev = (key: string, mods: Partial<{ ctrl: boolean; alt: boolean; shift: boolean; meta: boolean }> = {}, code?: string) => ({
   key,
@@ -105,5 +105,35 @@ describe("KeybindingResolver", () => {
     expect(evaluateWhen("a && b || c", ctx)).toBe(true);
     expect(evaluateWhen("a && b || !c", ctx)).toBe(false);
     expect(evaluateWhen("!b && a", ctx)).toBe(true);
+  });
+});
+
+describe("keyboard profiles", () => {
+  it("gives Vim its ctrl keys only inside the editor text", () => {
+    const r = new KeybindingResolver(profileBindings("vim", "linux"), "linux");
+    const ctrlF = { key: "f", code: "KeyF", ctrlKey: true, shiftKey: false, altKey: false, metaKey: false };
+    expect(r.handle(ctrlF, { editorFocus: true })).toEqual({ kind: "none" });
+    expect(r.handle(ctrlF, { editorFocus: false })).toMatchObject({ kind: "match", command: "editor.find" });
+    const off = new KeybindingResolver(profileBindings("vim", "linux", { vimCtrlKeys: false }), "linux");
+    expect(off.handle(ctrlF, { editorFocus: true })).toMatchObject({ kind: "match", command: "editor.find" });
+  });
+
+  it("resolves Emacs keys in the editor and C-x chords everywhere", () => {
+    const r = new KeybindingResolver(profileBindings("emacs", "linux"), "linux");
+    const k = (key: string, mods: Partial<Record<"ctrlKey" | "altKey" | "shiftKey", boolean>> = {}) => ({
+      key,
+      code: /^\d$/.test(key) ? `Digit${key}` : `Key${key.toUpperCase()}`,
+      ctrlKey: false,
+      altKey: false,
+      shiftKey: false,
+      metaKey: false,
+      ...mods,
+    });
+    expect(r.handle(k("k", { ctrlKey: true }), { editorFocus: true })).toMatchObject({ command: "emacs.killLine" });
+    expect(r.handle(k("p", { ctrlKey: true }), { editorFocus: false })).toMatchObject({ command: "workbench.quickOpen" });
+    expect(r.handle(k("x", { ctrlKey: true }), {})).toMatchObject({ kind: "pending" });
+    expect(r.handle(k("s", { ctrlKey: true }), {})).toMatchObject({ command: "file.save" });
+    expect(r.handle(k("x", { ctrlKey: true }), {})).toMatchObject({ kind: "pending" });
+    expect(r.handle(k("3"), {})).toMatchObject({ command: "editor.splitRight" });
   });
 });

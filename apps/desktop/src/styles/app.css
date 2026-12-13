@@ -1473,3 +1473,164 @@
   font-size: var(--fs-xs);
   font-variant-numeric: tabular-nums;
 }
+
+.status-bar__vim {
+  font-family: var(--editor-font-family);
+  font-weight: 600;
+  letter-spacing: 0.02em;
+}
+.status-bar__vim.is-insert {
+  color: var(--ui-success);
+}
+.status-bar__vim.is-visual {
+  color: var(--ui-accent);
+}
+.status-bar__vim.is-replace {
+  color: var(--ui-danger);
+}
+
+/* ---- Keyboard shortcuts editor ----------------------------------------- */
+
+.keybindings {
+  display: flex;
+  flex-direction: column;
+  max-height: min(760px, 86vh);
+}
+.keybindings__header {
+  display: flex;
+  align-items: center;
+  gap: var(--space-5);
+  padding: var(--space-5) var(--space-6) var(--space-3);
+}
+.keybindings__title {
+  margin: 0;
+  font-size: var(--fs-md, 15px);
+  font-weight: 600;
+}
+.keybindings__profile {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  color: var(--ui-text-muted);
+  font-size: var(--fs-sm);
+}
+.keybindings__actions {
+  display: flex;
+  gap: var(--space-2);
+  margin-left: auto;
+}
+.keybindings__search {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  padding: 0 var(--space-6);
+}
+.keybindings__search > :first-child {
+  flex: 1;
+}
+.keybindings__keyfilter {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  height: 30px;
+  color: var(--ui-text-muted);
+  font-size: var(--fs-sm);
+}
+.keybindings__note {
+  margin: var(--space-3) var(--space-6);
+  color: var(--ui-text-faint);
+  font-size: var(--fs-xs);
+}
+.keybindings__table {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 0 var(--space-4) var(--space-5);
+}
+.keybindings__row {
+  display: grid;
+  grid-template-columns: minmax(0, 2.2fr) minmax(150px, 1.4fr) minmax(0, 1.2fr) 64px 112px;
+  align-items: center;
+  gap: var(--space-4);
+  min-height: 30px;
+  padding: 0 var(--space-3);
+  border-radius: var(--radius-sm);
+  font-size: var(--fs-sm);
+}
+.keybindings__row:not(.is-head):hover {
+  background: var(--ui-hover);
+}
+.keybindings__row.is-head {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  background: var(--ui-elevated);
+  color: var(--ui-text-faint);
+  font-size: var(--fs-xs);
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+}
+.keybindings__command {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.keybindings__category {
+  color: var(--ui-text-faint);
+}
+.keybindings__key {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+.keybindings__clash {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--ui-warning);
+  font-size: var(--fs-xs);
+}
+.keybindings__none,
+.keybindings__source,
+.keybindings__when {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--ui-text-faint);
+  font-size: var(--fs-xs);
+}
+.keybindings__when {
+  font-family: var(--editor-font-family);
+}
+.keybindings__row-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 1px;
+  opacity: 0;
+}
+.keybindings__row:hover .keybindings__row-actions,
+.keybindings__row:focus-within .keybindings__row-actions {
+  opacity: 1;
+}
+.keybindings__recorder {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3);
+  min-height: 28px;
+  padding: 2px var(--space-3);
+  border: 1px solid var(--ui-accent);
+  border-radius: var(--radius-sm);
+  background: var(--ui-surface);
+  outline: none;
+}
+.keybindings__hint {
+  color: var(--ui-text-faint);
+  font-size: var(--fs-xs);
+}
+.keybindings__empty {
+  padding: var(--space-6);
+  color: var(--ui-text-faint);
+  text-align: center;
+}

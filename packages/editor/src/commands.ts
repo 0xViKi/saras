@@ -15,6 +15,7 @@ import {
   moveLineDown,
   moveLineUp,
   redo,
+  selectAll,
   selectLine,
   selectParentSyntax,
   toggleBlockComment,
@@ -23,6 +24,7 @@ import {
   undo,
 } from "@codemirror/commands";
 import { foldAll, foldCode, unfoldAll, unfoldCode } from "@codemirror/language";
+import { EMACS_COMMANDS } from "./emacs";
 import { gotoLine, selectNextOccurrence, selectSelectionMatches } from "@codemirror/search";
 import {
   findNextMatch,
@@ -62,6 +64,7 @@ export interface EditorCommandDef {
  * only keeps basic typing, cursor movement and undo/redo.
  */
 export const EDITOR_COMMANDS: Record<string, EditorCommandDef> = {
+  "editor.selectAll": { title: "Select All", category: "Selection", run: selectAll },
   "editor.undo": { title: "Undo", category: "Edit", run: undo },
   "editor.redo": { title: "Redo", category: "Edit", run: redo },
   "editor.copyLineDown": { title: "Copy Line Down", category: "Edit", run: copyLineDown },
@@ -98,6 +101,7 @@ export const EDITOR_COMMANDS: Record<string, EditorCommandDef> = {
   "editor.findPrevious": { title: "Find Previous", category: "Find", run: findPreviousMatch },
   "editor.selectAllMatches": { title: "Select All Matches of Find", category: "Find", run: selectAllMatches },
   "editor.toggleFindInSelection": { title: "Toggle Find in Selection", category: "Find", run: toggleFindInSelection },
+  ...EMACS_COMMANDS,
 };
 
 export function runEditorCommand(id: string, view: EditorView): boolean {

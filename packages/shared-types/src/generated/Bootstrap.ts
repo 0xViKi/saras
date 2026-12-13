@@ -5,4 +5,8 @@ import type { RecoveryEntry } from "./RecoveryEntry";
 /**
  * Everything the front-end needs to render its first frame, in one call.
  */
-export type Bootstrap = { settings: Record<string, unknown> | null, session: Record<string, unknown> | null, recovery: Array<RecoveryEntry>, recentFolders: Array<RecentPath>, recentFiles: Array<RecentPath>, platform: string, pathSeparator: string, };
+export type Bootstrap = { settings: Record<string, unknown> | null, session: Record<string, unknown> | null, 
+/**
+ * User keybindings (`{ version, bindings }`), stored apart from settings.
+ */
+keybindings: Record<string, unknown> | null, recovery: Array<RecoveryEntry>, recentFolders: Array<RecentPath>, recentFiles: Array<RecentPath>, platform: string, pathSeparator: string, };

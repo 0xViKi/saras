@@ -48,3 +48,11 @@ export {
 export { EDITOR_COMMANDS, runEditorCommand, type EditorCommandDef } from "./commands";
 export { documentSymbols, supportsSymbols, symbolPathAt, type DocSymbol, type SymbolKind } from "./symbols";
 export { adjacentBookmark, bookmarkLines, setBookmarksEffect, toggleBookmarkEffect } from "./bookmarks";
+export { configureVim, getCM, Vim, vimProfile, type VimHost, type VimMode } from "./vim";
+export {
+  EMACS_COMMANDS,
+  clearKillRing,
+  emacsProfile,
+  killRingContents,
+  markField,
+} from "./emacs";

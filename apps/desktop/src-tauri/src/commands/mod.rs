@@ -37,6 +37,9 @@ pub struct Bootstrap {
     pub settings: Option<Value>,
     #[ts(type = "Record<string, unknown> | null")]
     pub session: Option<Value>,
+    /// User keybindings (`{ version, bindings }`), stored apart from settings.
+    #[ts(type = "Record<string, unknown> | null")]
+    pub keybindings: Option<Value>,
     pub recovery: Vec<RecoveryEntry>,
     pub recent_folders: Vec<RecentPath>,
     pub recent_files: Vec<RecentPath>,
@@ -51,6 +54,7 @@ pub async fn bootstrap(state: State<'_, AppState>) -> CmdResult<Bootstrap> {
         Ok(Bootstrap {
             settings: store.settings("global")?,
             session: store.session()?,
+            keybindings: store.settings("keybindings")?,
             recovery: store.recovery()?,
             recent_folders: store.recent(RecentKind::Folder, 20)?,
             recent_files: store.recent(RecentKind::File, 30)?,

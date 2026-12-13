@@ -14,6 +14,7 @@ import { closeOverlay, dismissToast, reportError, useUi } from "../../state/ui";
 import { openRecentFolder, useWorkspace } from "../../state/workspace";
 import { useSetting } from "../../settings/store";
 import { SettingsPanel } from "../settings/SettingsPanel";
+import { KeybindingsPanel } from "../settings/KeybindingsPanel";
 import { SymbolIcon } from "../outline/SymbolIcon";
 
 export function Overlays() {
@@ -29,6 +30,7 @@ export function Overlays() {
       <SymbolPicker open={overlay === "symbols"} />
       <BookmarkPicker open={overlay === "bookmarks"} />
       <SettingsPanel open={overlay === "settings"} onClose={closeOverlay} />
+      <KeybindingsPanel open={overlay === "keybindings"} onClose={closeOverlay} />
       <DialogHost />
       <ToastStack toasts={toasts} onDismiss={dismissToast} />
     </>

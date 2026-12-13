@@ -194,9 +194,17 @@ export const SETTINGS = [
     default: "vscode",
     options: [
       { value: "vscode", label: "VS Code" },
-      { value: "vim", label: "Vim", disabled: true, note: "Not available yet (planned for the editor phase)" },
-      { value: "emacs", label: "Emacs", disabled: true, note: "Not available yet (planned for the editor phase)" },
+      { value: "vim", label: "Vim" },
+      { value: "emacs", label: "Emacs (common keys; not full Emacs)" },
     ],
+  },
+  {
+    key: "keyboard.vimCtrlKeys",
+    category: "Keyboard",
+    title: "Vim: use Ctrl keys",
+    description: "With the Vim profile, Ctrl+F, Ctrl+D, Ctrl+V, Ctrl+R, Ctrl+W and other keys Vim uses go to Vim while the editor has focus, instead of running application shortcuts.",
+    type: "boolean",
+    default: true,
   },
 ] as const satisfies readonly SettingDef[];
 

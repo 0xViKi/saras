@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { after, afterEach, before, describe, test } from "node:test";
+import { after, afterEach, before, beforeEach, describe, test } from "node:test";
 import { Key } from "webdriverio";
 import { eventually, Harness } from "../harness.mjs";
 
@@ -32,12 +32,18 @@ before(async () => {
     "lines.txt": "one\ntwo\nthree\n",
     "src/app.ts": "export const x = 1;\n",
     "find.txt": "one\ntwo\nthree\n",
+    "vim.txt": "foo bar baz\n",
+    "emacs.txt": "one\ntwo\n",
     "search/a.txt": "alpha needle\nbeta\n",
     "search/b.txt": "needle needle\n",
     "search/ignored/c.txt": "needle\n",
     "search/.gitignore": "ignored/\n",
   });
   await h.start();
+});
+
+beforeEach(() => {
+  h.seedSettings({});
 });
 
 afterEach(async () => {
@@ -180,6 +186,82 @@ describe("editor", () => {
     // The open file stays unsaved; the disk copy is untouched.
     assert.equal(h.read("search/a.txt"), "alpha needle\nbeta\n");
     assert.equal(h.read("search/ignored/c.txt"), "needle\n");
+  });
+
+  test("Vim profile: modal editing, mode indicator and :w", async () => {
+    h.seedSettings({ "keyboard.profile": "vim" });
+    seed([{ id: "v", path: h.path("vim.txt") }]);
+    browser = await h.launch();
+    await eventually(async () => (await groupText(0))?.includes("foo"), { message: "file open" });
+    await browser.$(".cm-content").click();
+    const mode = () => browser.$("[data-vim-mode]").getAttribute("data-vim-mode");
+    await eventually(async () => (await mode()) === "NORMAL", { message: "normal mode", detail: mode });
+    // The click may land on the empty last line: go to the top first.
+    // (Keys in one array are all pressed before any is released, so a
+    // repeated key would be lost: send them one by one.)
+    for (const k of ["g", "g", "0", "d", "w"]) await browser.keys(k);
+    await eventually(async () => (await groupText(0)) === "bar baz", { message: "dw", detail: () => groupText(0) });
+    await browser.keys(["A"]);
+    await eventually(async () => (await mode()) === "INSERT", { message: "insert mode" });
+    await browser.keys("!");
+    await press(Key.Escape);
+    await eventually(async () => (await mode()) === "NORMAL", { message: "back to normal" });
+    // Ctrl+V goes to Vim (block visual), not to the application.
+    await press(Key.Ctrl, "v");
+    await eventually(async () => (await mode()) === "VISUAL BLOCK", { message: "visual block", detail: mode });
+    await press(Key.Escape);
+    for (const k of [":", "w", Key.Enter]) await browser.keys(k);
+    await eventually(async () => h.read("vim.txt") === "bar baz!\n", { message: ":w saved", detail: () => h.read("vim.txt") });
+  });
+
+  test("Emacs profile: kill, yank and C-x chords", async () => {
+    h.seedSettings({ "keyboard.profile": "emacs" });
+    seed([{ id: "e", path: h.path("emacs.txt") }]);
+    browser = await h.launch();
+    await eventually(async () => (await groupText(0))?.includes("two"), { message: "file open" });
+    await browser.$(".cm-content").click();
+    await press(Key.Ctrl, Key.Home);
+    await press(Key.Ctrl, "k"); // kill "one"
+    await press(Key.Ctrl, "k"); // kill the line break (appended)
+    await eventually(async () => (await groupText(0)) === "two", { message: "killed line", detail: () => groupText(0) });
+    await press(Key.Ctrl, "e");
+    await press(Key.Ctrl, "y");
+    await eventually(async () => (await groupText(0)) === "twoone", { message: "yanked", detail: () => groupText(0) });
+    await press(Key.Ctrl, "x");
+    await press(Key.Ctrl, "s");
+    await eventually(async () => h.read("emacs.txt") === "twoone\n\n", { message: "C-x C-s saved", detail: () => h.read("emacs.txt") });
+    await press(Key.Ctrl, "x");
+    await press("3");
+    await eventually(async () => (await groupCount()) === 2, { message: "C-x 3 split" });
+  });
+
+  test("keyboard shortcuts editor changes a binding that then works and persists", async () => {
+    seed([{ id: "l", path: h.path("lines.txt") }]);
+    browser = await h.launch();
+    await eventually(async () => (await groupText(0)) !== null, { message: "file open" });
+    await runCommand("Open Keyboard Shortcuts");
+    const search = await browser.$("input[aria-label='Search keybindings']");
+    await search.waitForDisplayed();
+    await search.setValue("Toggle Vertical Tabs");
+    const row = await browser.$("[data-command='workbench.toggleTabLayout']");
+    await row.waitForExist();
+    await row.moveTo();
+    await row.$("button[aria-label='Add Keybinding']").click();
+    await browser.$(".keybindings__recorder").waitForDisplayed();
+    await press(Key.Ctrl, Key.Alt, "y");
+    await press(Key.Enter);
+    await eventually(async () => (await browser.execute(() => document.querySelector("[data-command='workbench.toggleTabLayout'] .keybindings__source")?.textContent)) === "User", { message: "binding saved", detail: () => browser.execute(() => [...document.querySelectorAll("[data-command='workbench.toggleTabLayout']")].map((r) => r.textContent)) });
+    await press(Key.Escape);
+    await eventually(async () => !(await browser.$(".keybindings").isExisting()), { message: "editor closed" });
+    await browser.$(".cm-content").click();
+    await press(Key.Ctrl, Key.Alt, "y");
+    await browser.$(".tab-bar--vertical").waitForExist();
+    await h.quit();
+    browser = await h.launch();
+    await eventually(async () => (await groupText(0)) !== null, { message: "reopened" });
+    await browser.$(".cm-content").click();
+    await press(Key.Ctrl, Key.Alt, "y");
+    await eventually(async () => !(await browser.$(".tab-bar--vertical").isExisting()), { message: "binding persisted" });
   });
 });
 

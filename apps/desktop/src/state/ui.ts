@@ -7,6 +7,7 @@ export type Overlay =
   | "palette"
   | "quickOpen"
   | "settings"
+  | "keybindings"
   | "language"
   | "encoding"
   | "recentFolders"
