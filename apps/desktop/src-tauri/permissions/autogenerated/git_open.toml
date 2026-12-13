@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-git-open"
+description = "Enables the git_open command without any pre-configured scope."
+commands.allow = ["git_open"]
+
+[[permission]]
+identifier = "deny-git-open"
+description = "Denies the git_open command without any pre-configured scope."
+commands.deny = ["git_open"]

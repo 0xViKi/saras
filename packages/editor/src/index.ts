@@ -56,3 +56,15 @@ export {
   killRingContents,
   markField,
 } from "./emacs";
+export {
+  changeAtCursor,
+  changeMarkers,
+  diffLines,
+  gotoChange,
+  lineChanges,
+  revertChange,
+  setChangeBase,
+  type LineChange,
+  type LineChangeKind,
+} from "./changes";
+export { createDiffView, type DiffLayout, type DiffViewArgs, type DiffViewHandle } from "./diffView";

@@ -1,4 +1,4 @@
-import { Columns2, Pin, Rows2, X } from "lucide-react";
+import { Columns2, GitCompare, Pin, Rows2, X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { ContextMenu, IconButton, type MenuItem } from "@saras/ui";
 import {
@@ -22,6 +22,7 @@ import { shortcutFor } from "../../commands/keyboard";
 import { FileIcon } from "../../lib/fileIcons";
 import { basename, dirname, relative } from "../../lib/paths";
 import { toast } from "../../state/ui";
+import { useGitDecoration } from "../../state/git";
 import { useWorkspace } from "../../state/workspace";
 import { armTabDrag, useTabDrag } from "./tabDrag";
 
@@ -156,8 +157,8 @@ export function TabBar({ groupId, vertical = false }: { groupId: string; vertica
               setMenu({ x: e.clientX, y: e.clientY, id: doc.id });
             }}
           >
-            {doc.path ? <FileIcon path={doc.path} size={14} /> : <FileIcon path="untitled.txt" size={14} />}
-            <span className={`tab__label ${doc.conflict === "deleted" ? "is-deleted" : ""}`}>{docTitle(doc)}</span>
+            {doc.diff ? <GitCompare size={14} className="tab__diff-icon" /> : <FileIcon path={doc.path ?? "untitled.txt"} size={14} />}
+            <TabLabel doc={doc} />
             {descriptions[doc.id] && <span className="tab__desc">{descriptions[doc.id]}</span>}
             <button
               type="button"
@@ -191,5 +192,12 @@ export function TabBar({ groupId, vertical = false }: { groupId: string; vertica
       )}
       {menu && <ContextMenu x={menu.x} y={menu.y} items={menuItems(menu.id)} onClose={() => setMenu(null)} />}
     </div>
+  );
+}
+
+function TabLabel({ doc }: { doc: DocMeta }) {
+  const git = useGitDecoration(doc.diff ? null : doc.path);
+  return (
+    <span className={`tab__label ${doc.conflict === "deleted" ? "is-deleted" : ""} ${git.kind ? `git-${git.kind}` : ""}`}>{docTitle(doc)}</span>
   );
 }

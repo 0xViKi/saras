@@ -1,5 +1,6 @@
 import { ENCODING_LABELS, LINE_ENDING_LABELS } from "@saras/shared-types";
-import { AlertTriangle, FolderClosed, Keyboard } from "lucide-react";
+import { AlertTriangle, ArrowDown, ArrowUp, FolderClosed, GitBranch, Keyboard, Loader2 } from "lucide-react";
+import { remoteOp, useGit } from "../../state/git";
 import { setLineEnding, useDocs } from "../../documents";
 import { runCommand } from "../../commands/registry";
 import { useEditorStatus } from "../../state/editorStatus";
@@ -14,6 +15,37 @@ function Item({ children, onClick, title }: { children: React.ReactNode; onClick
     <button type="button" className="status-bar__item is-button" onClick={onClick} title={title}>
       {children}
     </button>
+  );
+}
+
+function GitStatusItems() {
+  const status = useGit((s) => (s.phase === "ready" ? s.status : null));
+  const busy = useGit((s) => s.busy);
+  const remote = useGit((s) => s.remote);
+  if (!status) return null;
+  const branch = status.branch ?? (status.head ? status.head.slice(0, 8) : "(no commits)");
+  const sync = status.upstream ? `${status.behind}↓ ${status.ahead}↑` : null;
+  return (
+    <>
+      <Item onClick={() => void runCommand("git.checkout")} title={`Branch ${branch}${status.branch ? "" : " (detached HEAD)"}. Click to switch.`}>
+        <GitBranch size={13} /> <span data-git-branch>{branch}</span>
+        {status.operation && ` (${status.operation})`}
+      </Item>
+      {busy ? (
+        <Item title={busy}>
+          <Loader2 size={13} className="spin" /> {busy}
+        </Item>
+      ) : (
+        sync &&
+        !remote && (
+          <Item onClick={() => void remoteOp(status.behind > 0 ? "pull" : "push")} title={`${status.behind} incoming, ${status.ahead} outgoing (${status.upstream}). Click to ${status.behind > 0 ? "pull" : "push"}.`}>
+            <ArrowDown size={12} />
+            {status.behind} <ArrowUp size={12} />
+            {status.ahead}
+          </Item>
+        )
+      )}
+    </>
   );
 }
 
@@ -36,6 +68,7 @@ export function StatusBar() {
             <FolderClosed size={13} /> {root}
           </Item>
         )}
+        <GitStatusItems />
         {dirtyCount > 0 && <Item title="Documents with unsaved changes">{dirtyCount} unsaved</Item>}
         {vimMode && doc && (
           <span className={`status-bar__item status-bar__vim is-${vimMode.split(" ")[0]!.toLowerCase()}`} title="Vim mode" data-vim-mode={vimMode}>

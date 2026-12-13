@@ -7,7 +7,25 @@ import { groupIds, leaf, type LayoutNode } from "./layoutTree";
  *  no text buffer. */
 export type DocStatus = "loading" | "ready" | "error" | "viewer";
 
-export type ViewerKind = "large" | "hex";
+export type ViewerKind = "large" | "hex" | "diff";
+
+/** One side of a comparison. */
+export type DiffSide =
+  /** A file in a Git repository: at a commit ("HEAD" or an id) or, with
+   *  `rev` null, in the index. `path` is repository-relative. */
+  | { kind: "git"; root: string; rev: string | null; path: string; label: string }
+  /** A file on disk, or its open (possibly unsaved) buffer. */
+  | { kind: "file"; path: string; label: string }
+  /** Nothing (an added or deleted file). */
+  | { kind: "empty"; label: string };
+
+export interface DiffSpec {
+  title: string;
+  left: DiffSide;
+  right: DiffSide;
+  /** Language for highlighting, from the file name. */
+  languageId: string;
+}
 
 /** Metadata for one open document. The text itself lives in the buffer
  *  registry (see `state/docRegistry.ts`), not here. */
@@ -40,6 +58,8 @@ export interface DocMeta {
   saving: boolean;
   /** Which viewer shows a document whose status is "viewer". */
   viewer: ViewerKind | null;
+  /** What a "diff" viewer compares. */
+  diff: DiffSpec | null;
 }
 
 export interface ClosedDoc {
@@ -113,7 +133,8 @@ export function updateDoc(id: string, patch: Partial<DocMeta>): void {
   });
 }
 
-export function docTitle(doc: Pick<DocMeta, "path" | "untitledIndex">): string {
+export function docTitle(doc: Pick<DocMeta, "path" | "untitledIndex"> & { diff?: DiffSpec | null }): string {
+  if (doc.diff) return doc.diff.title;
   return doc.path ? basename(doc.path) : `Untitled-${doc.untitledIndex ?? 1}`;
 }
 

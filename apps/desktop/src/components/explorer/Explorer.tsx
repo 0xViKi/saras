@@ -14,6 +14,7 @@ import {
 } from "lucide-react";
 import { useCallback, useMemo, useRef, useState } from "react";
 import { newTerminal } from "../../state/terminal";
+import { useGitDecoration } from "../../state/git";
 import { Button, ContextMenu, EmptyState, IconButton, TextInput, VirtualList, type MenuItem, type VirtualListHandle } from "@saras/ui";
 import type { DirEntry } from "@saras/shared-types";
 import { openFile, useDocs, openToSide } from "../../documents";
@@ -352,6 +353,7 @@ interface RowProps {
 function Row({ row, selected, active, dirty, renaming, dropTarget, error, onClick, onContextMenu, onPointerDown }: RowProps) {
   const { entry, depth, expanded } = row;
   const isDir = entry.kind === "directory";
+  const git = useGitDecoration(entry.path, isDir);
   return (
     <div
       role="treeitem"
@@ -373,8 +375,9 @@ function Row({ row, selected, active, dirty, renaming, dropTarget, error, onClic
       {renaming ? (
         <InlineInput initial={entry.name} onCommit={(v) => { setEditing(null); void renameEntry(entry.path, v); }} onCancel={() => setEditing(null)} />
       ) : (
-        <span className={`tree-row__name ${error ? "has-error" : ""}`}>{entry.name}</span>
+        <span className={`tree-row__name ${error ? "has-error" : ""} ${git.kind ? `git-${git.kind}` : ""}`}>{entry.name}</span>
       )}
+      {git.letter && <span className={`tree-row__git git-${git.kind}`} title={`Git: ${git.kind}`}>{git.letter}</span>}
       {dirty && <span className="tree-row__dirty" aria-label="unsaved changes" />}
       {row.loading && <span className="tree-row__spinner" aria-label="loading" />}
     </div>

@@ -7,7 +7,7 @@ export const SIDEBAR_MAX = 640;
 export const PANEL_DEFAULT = 260;
 export const PANEL_MIN = 100;
 
-export type SidebarView = "explorer" | "search" | "outline";
+export type SidebarView = "explorer" | "search" | "scm" | "outline";
 export type PanelView = "terminal";
 
 export interface LayoutState {

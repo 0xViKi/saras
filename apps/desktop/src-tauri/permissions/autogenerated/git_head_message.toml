@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-git-head-message"
+description = "Enables the git_head_message command without any pre-configured scope."
+commands.allow = ["git_head_message"]
+
+[[permission]]
+identifier = "deny-git-head-message"
+description = "Denies the git_head_message command without any pre-configured scope."
+commands.deny = ["git_head_message"]

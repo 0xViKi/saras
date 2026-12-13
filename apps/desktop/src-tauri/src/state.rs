@@ -26,6 +26,7 @@ pub struct AppState {
     search: Mutex<Option<(u32, Arc<AtomicBool>)>>,
     pub terminals: TerminalManager,
     large: Mutex<(u32, HashMap<u32, Arc<LargeSession>>)>,
+    pub git: crate::commands::git::SharedGit,
 }
 
 impl AppState {
@@ -41,6 +42,7 @@ impl AppState {
             search: Mutex::new(None),
             terminals: TerminalManager::new(),
             large: Mutex::new((0, HashMap::new())),
+            git: Default::default(),
         }
     }
 

@@ -2919,6 +2919,7 @@ dependencies = [
  "dunce",
  "saras-core",
  "saras-file-service",
+ "saras-git",
  "saras-large-file",
  "saras-persistence",
  "saras-search",
@@ -2950,6 +2951,17 @@ dependencies = [
  "tempfile",
  "tracing",
  "trash",
+ "ts-rs",
+]
+
+[[package]]
+name = "saras-git"
+version = "0.1.0"
+dependencies = [
+ "saras-core",
+ "serde",
+ "tempfile",
+ "tracing",
  "ts-rs",
 ]
 

@@ -4,7 +4,7 @@ import { BUILTIN_THEMES } from "@saras/themes";
  * Declarative settings schema. The settings UI, validation and defaults are
  * all derived from this list, so adding a setting means adding one entry.
  */
-export type SettingCategory = "Appearance" | "Workbench" | "Editor" | "Suggestions" | "Files" | "Explorer" | "Search" | "Terminal" | "Keyboard";
+export type SettingCategory = "Appearance" | "Workbench" | "Editor" | "Suggestions" | "Files" | "Explorer" | "Search" | "Terminal" | "Source Control" | "Keyboard";
 
 interface Base<K extends string, T> {
   key: K;
@@ -316,6 +316,55 @@ export const SETTINGS = [
     type: "boolean",
     default: true,
   },
+  {
+    key: "git.enabled",
+    category: "Source Control",
+    title: "Enable Git",
+    description: "Show source control for folders inside a Git repository. Git runs only for the open folder.",
+    type: "boolean",
+    default: true,
+  },
+  {
+    key: "git.path",
+    category: "Source Control",
+    title: "Git executable",
+    description: "Full path to git. Leave empty to find git on PATH (and, on Windows, in the usual install folders). Applies to all workspaces.",
+    type: "string",
+    maxLength: 1000,
+    default: "",
+  },
+  {
+    key: "git.decorations",
+    category: "Source Control",
+    title: "Explorer decorations",
+    description: "Colour changed, added and untracked files in the explorer and on tabs.",
+    type: "boolean",
+    default: true,
+  },
+  {
+    key: "git.gutterIndicators",
+    category: "Source Control",
+    title: "Change markers in the editor",
+    description: "Mark added, changed and deleted lines in the editor gutter, compared with the staged version of the file.",
+    type: "boolean",
+    default: true,
+  },
+  {
+    key: "git.confirmSync",
+    category: "Source Control",
+    title: "Confirm pull and push",
+    description: "Ask before pulling or pushing.",
+    type: "boolean",
+    default: false,
+  },
+  {
+    key: "git.signoff",
+    category: "Source Control",
+    title: "Sign off commits",
+    description: "Add a Signed-off-by trailer to commits.",
+    type: "boolean",
+    default: false,
+  },
 ] as const satisfies readonly SettingDef[];
 
 export type SettingKey = (typeof SETTINGS)[number]["key"];
@@ -326,8 +375,9 @@ export type Settings = { [D in (typeof SETTINGS)[number] as D["key"]]: ValueOf<D
 export const DEFAULT_SETTINGS = Object.fromEntries(SETTINGS.map((s) => [s.key, s.default])) as Settings;
 
 /** Settings that apply to the whole application and cannot be set per
- *  workspace (keyboard handling and how quitting works). */
-const APPLICATION_SCOPED = new Set<string>(["keyboard.profile", "keyboard.vimCtrlKeys", "files.hotExit"]);
+ *  workspace (keyboard handling, how quitting works, programs to run). */
+// git.path names a program to run, so a folder's settings file must not set it.
+const APPLICATION_SCOPED = new Set<string>(["keyboard.profile", "keyboard.vimCtrlKeys", "files.hotExit", "git.path", "terminal.customShellPath", "terminal.customShellArgs"]);
 
 export function isApplicationScoped(key: string): boolean {
   return APPLICATION_SCOPED.has(key);

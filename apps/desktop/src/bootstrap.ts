@@ -6,6 +6,8 @@ import { runningTerminalCount } from "./state/terminal";
 import { getCurrentWebview } from "@tauri-apps/api/webview";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { installKeyboard } from "./commands/keyboard";
+import { installGit, onGitFsChanges, refreshSoon } from "./state/git";
+import { installGitGutter } from "./state/gitGutter";
 import { registerAppCommands } from "./commands/appCommands";
 import {
   checkDocsOnDisk,
@@ -39,6 +41,8 @@ export async function bootstrap(): Promise<() => Promise<void>> {
   useWorkspace.setState({ recentFolders: boot.recentFolders, recentFiles: boot.recentFiles });
   registerAppCommands();
   installKeyboard();
+  installGit();
+  installGitGutter();
 
   return async () => {
     if (rejected.length) toast("warning", "Some settings were invalid and were reset", rejected.join(", "));
@@ -58,6 +62,7 @@ async function wireWindow(): Promise<void> {
   await onWorkspaceChanged((batch) => {
     handleTreeChanges(batch.paths, batch.rescan);
     handleDiskChanges(batch.paths, batch.rescan);
+    onGitFsChanges(batch.paths, batch.rescan);
   });
   await onOpenPaths(async (paths) => {
     for (const p of paths) {
@@ -73,6 +78,9 @@ async function wireWindow(): Promise<void> {
   await win.onFocusChanged(({ payload: focused }) => {
     if (focused) {
       void checkDocsOnDisk();
+      // Git may have been used outside Saras (and .git may be outside the
+      // watched folder).
+      refreshSoon();
     } else if (getSetting("files.autoSave") === "onFocusChange") {
       const { docs } = useDocs.getState();
       for (const d of Object.values(docs)) if (d.dirty && d.path && !d.conflict) void saveDoc(d.id, { quiet: true });

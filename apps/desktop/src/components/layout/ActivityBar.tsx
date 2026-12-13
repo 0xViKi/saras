@@ -1,4 +1,5 @@
-import { Files, ListTree, Search, Settings } from "lucide-react";
+import { Files, GitBranch, ListTree, Search, Settings } from "lucide-react";
+import { groupChanges, useGit } from "../../state/git";
 import { IconButton } from "@saras/ui";
 import { shortcutFor } from "../../commands/keyboard";
 import { runCommand } from "../../commands/registry";
@@ -7,8 +8,22 @@ import { useLayout } from "../../state/layout";
 const VIEWS = [
   { view: "explorer", label: "Explorer", command: "workbench.showExplorer", Icon: Files },
   { view: "search", label: "Search", command: "workbench.showSearch", Icon: Search },
+  { view: "scm", label: "Source Control", command: "workbench.showScm", Icon: GitBranch },
   { view: "outline", label: "Outline", command: "workbench.showOutline", Icon: ListTree },
 ] as const;
+
+function ScmBadge() {
+  const count = useGit((s) => {
+    const g = groupChanges(s.status);
+    return g.conflicts.length + g.staged.length + g.changes.length + g.untracked.length;
+  });
+  if (!count) return null;
+  return (
+    <span className="activity-bar__badge" aria-label={`${count} changes`}>
+      {count > 999 ? "999+" : count}
+    </span>
+  );
+}
 
 export function ActivityBar() {
   const visible = useLayout((s) => s.sidebarVisible);
@@ -47,6 +62,7 @@ export function ActivityBar() {
           onClick={() => (visible && view === v ? runCommand("workbench.toggleSidebar") : runCommand(command))}
         >
           <Icon size={20} strokeWidth={1.6} />
+          {v === "scm" && <ScmBadge />}
         </IconButton>
       ))}
       <div className="activity-bar__spacer" />

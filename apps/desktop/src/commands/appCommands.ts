@@ -1,4 +1,4 @@
-import { adjacentBookmark, EDITOR_COMMANDS, EditorSelection, gotoLine, setBookmarksEffect, toggleBookmarkEffect } from "@saras/editor";
+import { adjacentBookmark, EDITOR_COMMANDS, EditorSelection, gotoChange, gotoLine, revertChange, setBookmarksEffect, toggleBookmarkEffect } from "@saras/editor";
 import { serializeTheme } from "@saras/themes";
 import { ENCODING_LABELS } from "@saras/shared-types";
 import { getCurrentWebview } from "@tauri-apps/api/webview";
@@ -55,7 +55,18 @@ import {
   runSearch,
   stepResult,
 } from "../state/search";
-import { ask, openOverlay, reportError, toast } from "../state/ui";
+import { ask, openOverlay, promptText, reportError, toast } from "../state/ui";
+import {
+  commit as gitCommit,
+  createBranch,
+  openFileChanges,
+  refreshNow as refreshGit,
+  remoteOp,
+  repoPath,
+  stage as gitStage,
+  unstage as gitUnstage,
+  useGit,
+} from "../state/git";
 import {
   closeFolder,
   collapseAll,
@@ -71,6 +82,12 @@ import { activeTheme } from "../theme";
 import { registerCommands, type Command } from "./registry";
 
 const active = () => useDocs.getState().activeId;
+const gitReady = () => useGit.getState().phase === "ready";
+/** Repository-relative path of the active file, if it is in the repository. */
+const activeRepoPath = () => {
+  const p = getDoc(active() ?? "")?.path;
+  return p ? repoPath(p) : null;
+};
 const hasActive = () => active() !== null;
 const hasFolder = () => useWorkspace.getState().root !== null;
 const activeView = () => (hasActive() ? registry.activeView() : null);
@@ -544,7 +561,86 @@ export function registerAppCommands(): () => void {
     },
     ...groupCommands(),
     ...navigationCommands(),
+    ...gitCommands(),
   ];
   const defined = new Set(commands.map((c) => c.id));
   return registerCommands([...commands, ...editorCommands(defined)]);
+}
+
+function gitCommands(): Command[] {
+  const editorView = () => activeView();
+  return [
+    { id: "workbench.showScm", title: "Show Source Control", category: "View", run: () => showSidebar("scm") },
+    { id: "git.refresh", title: "Git: Refresh", category: "Git", enabled: gitReady, run: () => void refreshGit() },
+    {
+      id: "git.commit",
+      title: "Git: Commit",
+      category: "Git",
+      enabled: gitReady,
+      run: () => {
+        if (!useGit.getState().message.trim() && !useGit.getState().amend) {
+          showSidebar("scm");
+          requestAnimationFrame(() => document.querySelector<HTMLTextAreaElement>(".scm__message")?.focus());
+          return;
+        }
+        void gitCommit();
+      },
+    },
+    { id: "git.stageAll", title: "Git: Stage All Changes", category: "Git", enabled: gitReady, run: () => void gitStage([]) },
+    { id: "git.unstageAll", title: "Git: Unstage All Changes", category: "Git", enabled: gitReady, run: () => void gitUnstage([]) },
+    { id: "git.stageFile", title: "Git: Stage Active File", category: "Git", enabled: () => gitReady() && !!activeRepoPath(), run: () => void gitStage([activeRepoPath()!]) },
+    { id: "git.unstageFile", title: "Git: Unstage Active File", category: "Git", enabled: () => gitReady() && !!activeRepoPath(), run: () => void gitUnstage([activeRepoPath()!]) },
+    {
+      id: "git.openChanges",
+      title: "Git: Open Changes of Active File",
+      category: "Git",
+      enabled: () => gitReady() && !!activeRepoPath(),
+      run: () => {
+        if (!openFileChanges(getDoc(active()!)!.path!)) toast("info", "The file has no changes");
+      },
+    },
+    { id: "git.fetch", title: "Git: Fetch", category: "Git", enabled: gitReady, run: () => void remoteOp("fetch") },
+    { id: "git.pull", title: "Git: Pull", category: "Git", enabled: gitReady, run: () => void remoteOp("pull") },
+    { id: "git.push", title: "Git: Push", category: "Git", enabled: gitReady, run: () => void remoteOp("push") },
+    { id: "git.checkout", title: "Git: Switch Branch…", category: "Git", enabled: gitReady, run: () => openOverlay("branches") },
+    {
+      id: "git.createBranch",
+      title: "Git: Create Branch…",
+      category: "Git",
+      enabled: gitReady,
+      run: async () => {
+        const name = await promptText({
+          title: "Create branch",
+          message: "The new branch starts at the current commit and is checked out.",
+          placeholder: "Branch name",
+          okLabel: "Create",
+          validate: branchNameProblem,
+        });
+        if (name) await createBranch(name.trim());
+      },
+    },
+    { id: "git.nextChange", title: "Go to Next Change", category: "Git", enabled: () => !!editorView(), run: () => void (editorView() && gotoChange(editorView()!, 1)) },
+    { id: "git.previousChange", title: "Go to Previous Change", category: "Git", enabled: () => !!editorView(), run: () => void (editorView() && gotoChange(editorView()!, -1)) },
+    {
+      id: "git.revertChange",
+      title: "Git: Revert Change at Cursor",
+      category: "Git",
+      enabled: () => !!editorView(),
+      run: () => {
+        if (editorView() && !revertChange(editorView()!)) toast("info", "There is no change at the cursor");
+      },
+    },
+  ];
+}
+
+/** Why a branch name would be refused, roughly as git check-ref-format does. */
+export function branchNameProblem(raw: string): string | null {
+  const n = raw.trim();
+  if (!n) return "Enter a name";
+  if (n.startsWith("-")) return "A branch name cannot start with -";
+  if (/[\s~^:?*\[\\\x00-\x1f\x7f]/.test(n)) return "Spaces and ~ ^ : ? * [ \\ are not allowed";
+  if (n.includes("..") || n.includes("@{") || n.includes("//")) return "\"..\", \"@{\" and \"//\" are not allowed";
+  if (n.endsWith(".") || n.endsWith("/") || n.endsWith(".lock") || n.startsWith("/") || n === "@") return "That name is not allowed";
+  if (n.split("/").some((part) => part.startsWith("."))) return "Parts of the name cannot start with a dot";
+  return null;
 }

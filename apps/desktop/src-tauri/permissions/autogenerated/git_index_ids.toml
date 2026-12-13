@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-git-index-ids"
+description = "Enables the git_index_ids command without any pre-configured scope."
+commands.allow = ["git_index_ids"]
+
+[[permission]]
+identifier = "deny-git-index-ids"
+description = "Denies the git_index_ids command without any pre-configured scope."
+commands.deny = ["git_index_ids"]

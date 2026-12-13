@@ -7,7 +7,8 @@ use serde_json::Value;
 use tauri::State;
 
 fn check_scope(scope: &str) -> Result<(), CoreError> {
-    if scope.is_empty() || scope.len() > 4096 {
+    // "native:" scopes hold decisions only native code may write.
+    if scope.is_empty() || scope.len() > 4096 || scope.starts_with("native:") {
         return Err(CoreError::InvalidInput("invalid settings scope".into()));
     }
     Ok(())

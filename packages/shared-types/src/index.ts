@@ -69,3 +69,17 @@ export type { LargeSearchSummary } from "./generated/LargeSearchSummary";
 export type { LinesChunk } from "./generated/LinesChunk";
 export type { SaveProgress } from "./generated/SaveProgress";
 export type { LineEditOutcome } from "./generated/LineEditOutcome";
+
+// Git
+export type { GitBranch } from "./generated/GitBranch";
+export type { GitChange } from "./generated/GitChange";
+export type { GitCommit } from "./generated/GitCommit";
+export type { GitCommitFile } from "./generated/GitCommitFile";
+export type { GitFileContent } from "./generated/GitFileContent";
+export type { GitFileState } from "./generated/GitFileState";
+export type { GitInfo } from "./generated/GitInfo";
+export type { GitOperation } from "./generated/GitOperation";
+export type { GitOutput } from "./generated/GitOutput";
+export type { GitRemoteOp } from "./generated/GitRemoteOp";
+export type { GitRepoInfo } from "./generated/GitRepoInfo";
+export type { GitStatus } from "./generated/GitStatus";

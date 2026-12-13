@@ -16,7 +16,7 @@ import { adjacentGroup, groupIds, removeGroup, splitGroup, type SplitSide } from
 import { dropDocTimers, persistRecovery, recomputeDirty } from "./changes";
 import { saveDoc } from "./save";
 import { viewerHooks } from "./viewers";
-import { derive, docTitle, findDocByPath, getDoc, groupsOf, updateDoc, useDocs, type DocMeta, type EditorGroup, type ViewerKind } from "./store";
+import { derive, docTitle, findDocByPath, getDoc, groupsOf, updateDoc, useDocs, type DiffSide, type DiffSpec, type DocMeta, type EditorGroup, type ViewerKind } from "./store";
 
 const MAX_CLOSED = 30;
 
@@ -58,6 +58,7 @@ function baseMeta(id: string, path: string | null): DocMeta {
     conflict: null,
     saving: false,
     viewer: null,
+    diff: null,
   };
 }
 
@@ -116,6 +117,32 @@ export interface OpenOptions {
   recovered?: string;
   /** Open in a viewer instead of the text editor. */
   viewer?: ViewerKind;
+}
+
+function diffKey(spec: DiffSpec): string {
+  const side = (d: DiffSide) => (d.kind === "git" ? `git:${d.root}:${d.rev ?? ":"}:${d.path}` : d.kind === "file" ? `file:${d.path}` : "empty");
+  return `${side(spec.left)}|${side(spec.right)}`;
+}
+
+/** Open a comparison in a tab, or focus it if it is already open. */
+export function openDiff(spec: DiffSpec, opts: { groupId?: string } = {}): string {
+  const groupId = targetGroup(opts.groupId);
+  const key = diffKey(spec);
+  const existing = Object.values(useDocs.getState().docs).find((d) => d.diff && diffKey(d.diff) === key);
+  if (existing) {
+    addTab(groupId, existing.id, true);
+    activateDoc(existing.id, groupId);
+    return existing.id;
+  }
+  const id = newId();
+  const meta = baseMeta(id, null);
+  meta.status = "viewer";
+  meta.viewer = "diff";
+  meta.diff = spec;
+  meta.languageId = spec.languageId;
+  insertDoc(meta, true, groupId);
+  activateDoc(id, groupId);
+  return id;
 }
 
 /** Open a file in a tab, or focus it if it is already open. */

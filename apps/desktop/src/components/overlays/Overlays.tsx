@@ -1,7 +1,7 @@
-import { ENCODING_LABELS, type TextEncoding } from "@saras/shared-types";
+import { ENCODING_LABELS, type GitBranch, type TextEncoding } from "@saras/shared-types";
 import { bookmarkLines, documentSymbols, EditorSelection, languageNames } from "@saras/editor";
-import { Bookmark, Clock, FileText, Terminal } from "lucide-react";
-import { useEffect, useMemo, useState } from "react";
+import { Bookmark, Clock, FileText, GitBranch as GitBranchIcon, Plus, Terminal } from "lucide-react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { Button, Modal, Picker, ToastStack, type PickerItem } from "@saras/ui";
 import { openFile, reopenWithEncoding, setDocLanguage, setSaveEncoding, useDocs } from "../../documents";
 import { ipc } from "../../ipc/client";
@@ -10,10 +10,12 @@ import { shortcutFor } from "../../commands/keyboard";
 import { runCommand, useCommands } from "../../commands/registry";
 import { FileIcon, FolderIcon } from "../../lib/fileIcons";
 import { basename, dirname, join } from "../../lib/paths";
-import { closeOverlay, dismissToast, reportError, useUi } from "../../state/ui";
+import { closeOverlay, dismissToast, reportError, useUi, type DialogRequest } from "../../state/ui";
 import { openRecentFolder, useWorkspace } from "../../state/workspace";
 import { useSetting } from "../../settings/store";
 import { loadShells, newTerminal, useTerminals } from "../../state/terminal";
+import { checkout, createBranch, useGit } from "../../state/git";
+import { branchNameProblem } from "../../commands/appCommands";
 import { SettingsPanel } from "../settings/SettingsPanel";
 import { KeybindingsPanel } from "../settings/KeybindingsPanel";
 import { SymbolIcon } from "../outline/SymbolIcon";
@@ -31,6 +33,7 @@ export function Overlays() {
       <SymbolPicker open={overlay === "symbols"} />
       <BookmarkPicker open={overlay === "bookmarks"} />
       <ShellPicker open={overlay === "shells"} />
+      <BranchPicker open={overlay === "branches"} />
       <SettingsPanel open={overlay === "settings"} onClose={closeOverlay} />
       <KeybindingsPanel open={overlay === "keybindings"} onClose={closeOverlay} />
       <DialogHost />
@@ -224,6 +227,60 @@ function ShellPicker({ open }: { open: boolean }) {
   );
 }
 
+type BranchItem = PickerItem & { action: "checkout" | "create"; name: string; remote: boolean };
+
+function BranchPicker({ open }: { open: boolean }) {
+  const root = useGit((s) => s.repo?.root ?? null);
+  const [branches, setBranches] = useState<GitBranch[] | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  useEffect(() => {
+    if (!open || !root) return;
+    setBranches(null);
+    setError(null);
+    ipc.gitBranches(root).then(setBranches, (e) => setError(e instanceof Error ? e.message : String(e)));
+  }, [open, root]);
+  const items = useMemo<BranchItem[]>(
+    () =>
+      (branches ?? [])
+        .slice()
+        .sort((a, b) => Number(a.remote) - Number(b.remote) || Number(b.current) - Number(a.current) || b.time - a.time)
+        .map((b) => ({
+          id: b.fullRef,
+          label: b.name,
+          detail: `${b.hash} · ${b.subject}`,
+          hint: b.current ? "current" : b.remote ? "remote" : undefined,
+          icon: <GitBranchIcon size={14} />,
+          action: "checkout" as const,
+          name: b.name,
+          remote: b.remote,
+        })),
+    [branches],
+  );
+  const extra = useCallback(
+    (q: string): BranchItem[] => {
+      const name = q.trim();
+      if (!name || branchNameProblem(name) || (branches ?? []).some((b) => !b.remote && b.name === name)) return [];
+      return [{ id: `create:${name}`, label: `Create branch ${name}`, icon: <Plus size={14} />, action: "create", name, remote: false }];
+    },
+    [branches],
+  );
+  return (
+    <Picker
+      open={open}
+      onClose={closeOverlay}
+      items={items}
+      extraItems={extra}
+      matchText={(i) => i.label}
+      placeholder="Switch to a branch, or type a new branch name"
+      onPick={(i) => {
+        if (i.action === "create") void createBranch(i.name);
+        else if (i.hint !== "current") void checkout(i.name, i.remote);
+      }}
+      emptyText={error ?? (branches === null ? "Reading branches…" : "No branches")}
+    />
+  );
+}
+
 function LanguagePicker({ open }: { open: boolean }) {
   const activeId = useDocs((s) => s.activeId);
   const current = useDocs((s) => (s.activeId ? s.docs[s.activeId]?.languageId : undefined));
@@ -294,15 +351,52 @@ function RecentFolderPicker({ open }: { open: boolean }) {
 function DialogHost() {
   const dialog = useUi((s) => s.dialogs[0]);
   if (!dialog) return null;
+  return <Dialog key={dialog.id} dialog={dialog} />;
+}
+
+function Dialog({ dialog }: { dialog: DialogRequest }) {
+  const [text, setText] = useState(dialog.input?.value ?? "");
+  const error = dialog.input?.validate && text ? dialog.input.validate(text) : null;
+  const choose = (value: string) => {
+    if (dialog.input && value !== dialog.cancelValue && (error || !text.trim())) return;
+    dialog.resolve(value, dialog.input ? text : undefined);
+  };
   return (
     <Modal open onClose={() => dialog.resolve(dialog.cancelValue)} label={dialog.title} width={440}>
       <div className="dialog">
         <div className="dialog__title">{dialog.title}</div>
         <div className="dialog__message">{dialog.message}</div>
         {dialog.detail && <div className="dialog__detail">{dialog.detail}</div>}
+        {dialog.input && (
+          <>
+            <input
+              className="dialog__input"
+              autoFocus
+              spellCheck={false}
+              aria-label={dialog.title}
+              aria-invalid={!!error}
+              placeholder={dialog.input.placeholder}
+              value={text}
+              onChange={(e) => setText(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === "Enter") {
+                  e.preventDefault();
+                  choose(dialog.buttons[0]!.value);
+                }
+              }}
+            />
+            {error && <div className="dialog__error">{error}</div>}
+          </>
+        )}
         <div className="dialog__buttons">
           {dialog.buttons.map((b, i) => (
-            <Button key={b.value} variant={b.variant ?? "secondary"} autoFocus={i === 0} onClick={() => dialog.resolve(b.value)}>
+            <Button
+              key={b.value}
+              variant={b.variant ?? "secondary"}
+              autoFocus={i === 0 && !dialog.input}
+              disabled={!!dialog.input && b.value !== dialog.cancelValue && (!!error || !text.trim())}
+              onClick={() => choose(b.value)}
+            >
               {b.label}
             </Button>
           ))}

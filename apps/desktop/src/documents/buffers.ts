@@ -1,4 +1,5 @@
 import {
+  changeMarkers,
   createEditorState,
   DEFAULT_EDITOR_OPTIONS,
   EditorView,
@@ -26,6 +27,14 @@ const loadedLanguages = new Map<string, LanguageSupport>();
 
 /** Editor-level part of the active keyboard profile (e.g. Vim). */
 let keyProfile: Extension = [];
+/** Gives the text a document's change markers compare with (set by the
+ *  Git module, so this module does not depend on it). */
+let changeBase: (docId: string) => string | null = () => null;
+
+export function setChangeBaseProvider(provider: (docId: string) => string | null): void {
+  changeBase = provider;
+}
+
 /** Extensions every buffer gets from the host (e.g. editor keymaps). */
 let hostKeymap: Extension = [];
 
@@ -62,6 +71,7 @@ export function editorOptionsFor(doc: DocMeta | undefined): EditorOptions {
 function hostExtensions(id: string, groupId: string): Extension[] {
   return [
     hostKeymap,
+    changeMarkers(() => changeBase(id)),
     EditorView.updateListener.of((u) => {
       let edited = false;
       for (const tr of u.transactions) {

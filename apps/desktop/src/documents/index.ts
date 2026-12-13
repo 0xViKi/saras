@@ -23,6 +23,7 @@ export {
   onPathMoved,
   onPathDeleted,
   languageForPath,
+  openDiff,
 } from "./lifecycle";
 export { saveDoc, saveAll } from "./save";
 export { checkDocsOnDisk, handleDiskChanges, flushAllRecovery, recomputeDirty, recoveryMeta } from "./changes";

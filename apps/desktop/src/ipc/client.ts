@@ -9,6 +9,15 @@ import type {
   DirEntry,
   FileIndex,
   FileInspection,
+  GitBranch,
+  GitCommit,
+  GitCommitFile,
+  GitFileContent,
+  GitInfo,
+  GitOutput,
+  GitRemoteOp,
+  GitRepoInfo,
+  GitStatus,
   IndexProgress,
   LargeFileInfo,
   LargeOpened,
@@ -126,6 +135,31 @@ export const ipc = {
   inspectFile: (path: string) => call<FileInspection>("inspect_file", { path }),
   writeTextFile: (path: string, request: WriteRequest) => call<FileStamp>("write_text_file", { path, request }),
   statFile: (path: string) => call<FileStamp | null>("stat_file", { path }),
+
+  // Git
+  gitLocate: (customPath?: string) => call<GitInfo>("git_locate", { customPath }),
+  gitOpen: (path: string, customPath?: string) => call<GitRepoInfo | null>("git_open", { path, customPath }),
+  gitTrust: (root: string) => call<void>("git_trust", { root }),
+  gitClose: (root: string) => call<void>("git_close", { root }),
+  gitStatus: (root: string) => call<GitStatus>("git_status", { root }),
+  /** `rev` null: the staged (index) version. */
+  gitFile: (root: string, rev: string | null, path: string) => call<GitFileContent>("git_file", { root, rev, path }),
+  gitIndexIds: (root: string, paths: string[]) => call<Record<string, string>>("git_index_ids", { root, paths }),
+  gitStage: (root: string, paths: string[]) => call<void>("git_stage", { root, paths }),
+  gitUnstage: (root: string, paths: string[]) => call<void>("git_unstage", { root, paths }),
+  gitDiscard: (root: string, tracked: string[], untracked: string[]) => call<void>("git_discard", { root, tracked, untracked }),
+  gitCommit: (root: string, message: string, amend: boolean, signoff: boolean) =>
+    call<GitCommit>("git_commit", { root, message, amend, signoff }),
+  gitHeadMessage: (root: string) => call<string>("git_head_message", { root }),
+  gitLog: (root: string, path: string | null, skip: number, limit: number) => call<GitCommit[]>("git_log", { root, path, skip, limit }),
+  gitCommitFiles: (root: string, hash: string) => call<GitCommitFile[]>("git_commit_files", { root, hash }),
+  gitBranches: (root: string) => call<GitBranch[]>("git_branches", { root }),
+  gitRemotes: (root: string) => call<string[]>("git_remotes", { root }),
+  gitCheckout: (root: string, name: string, remote: boolean) => call<void>("git_checkout", { root, name, remote }),
+  gitCreateBranch: (root: string, name: string) => call<void>("git_create_branch", { root, name }),
+  gitRemote: (root: string, op: GitRemoteOp, setUpstream: string | null, opId: number) =>
+    call<GitOutput>("git_remote", { root, op, setUpstream, opId }),
+  gitCancel: (opId: number) => call<void>("git_cancel", { opId }),
 
   // Local store
   getSettings: (scope: string) => call<Record<string, unknown> | null>("get_settings", { scope }),

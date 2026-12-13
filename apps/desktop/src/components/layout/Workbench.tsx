@@ -3,6 +3,7 @@ import { EditorArea } from "../editor/EditorArea";
 import { Explorer } from "../explorer/Explorer";
 import { Outline } from "../outline/Outline";
 import { SearchView } from "../search/SearchView";
+import { ScmView } from "../scm/ScmView";
 import { Overlays } from "../overlays/Overlays";
 import { Panel } from "../panel/Panel";
 import { PANEL_DEFAULT, PANEL_MIN, SIDEBAR_DEFAULT, SIDEBAR_MAX, SIDEBAR_MIN, useLayout } from "../../state/layout";
@@ -22,6 +23,7 @@ export function Workbench() {
             <aside className="sidebar" style={{ width: sidebarWidth }}>
               {sidebarView === "explorer" && <Explorer />}
               {sidebarView === "search" && <SearchView />}
+              {sidebarView === "scm" && <ScmView />}
               {sidebarView === "outline" && <Outline />}
             </aside>
             <Splitter

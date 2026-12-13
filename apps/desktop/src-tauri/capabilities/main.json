@@ -52,6 +52,26 @@
     "allow-large-cancel",
     "allow-large-close",
     "allow-read-bytes",
-    "allow-inspect-file"
+    "allow-inspect-file",
+    "allow-git-locate",
+    "allow-git-open",
+    "allow-git-trust",
+    "allow-git-close",
+    "allow-git-status",
+    "allow-git-file",
+    "allow-git-stage",
+    "allow-git-unstage",
+    "allow-git-discard",
+    "allow-git-commit",
+    "allow-git-head-message",
+    "allow-git-log",
+    "allow-git-commit-files",
+    "allow-git-branches",
+    "allow-git-remotes",
+    "allow-git-checkout",
+    "allow-git-create-branch",
+    "allow-git-remote",
+    "allow-git-cancel",
+    "allow-git-index-ids"
   ]
 }
