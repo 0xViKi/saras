@@ -1,0 +1,37 @@
+[package]
+name = "saras-desktop"
+description = "Saras desktop application shell"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[lib]
+name = "saras_desktop_lib"
+crate-type = ["staticlib", "cdylib", "rlib"]
+
+[[bin]]
+name = "saras"
+path = "src/main.rs"
+
+[build-dependencies]
+tauri-build = { version = "2.8", features = [] }
+
+[dependencies]
+saras-core.workspace = true
+saras-file-service.workspace = true
+saras-persistence.workspace = true
+saras-workspace.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+ts-rs.workspace = true
+tracing.workspace = true
+tracing-subscriber = { version = "0.3", features = ["env-filter"] }
+tauri = { version = "2.13", features = [] }
+tauri-plugin-dialog = "2.9"
+
+[dev-dependencies]
+tempfile.workspace = true
+dunce.workspace = true
+
+[lints]
+workspace = true

@@ -1,0 +1,20 @@
+[package]
+name = "saras-workspace"
+description = "Workspace folder services: change watching and file indexing"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+saras-core.workspace = true
+serde.workspace = true
+ts-rs.workspace = true
+notify.workspace = true
+ignore.workspace = true
+tracing.workspace = true
+
+[dev-dependencies]
+tempfile.workspace = true
+
+[lints]
+workspace = true

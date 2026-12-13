@@ -1,0 +1,23 @@
+[package]
+name = "saras-file-service"
+description = "Filesystem access policy, text decoding/encoding and atomic writes"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+saras-core.workspace = true
+serde.workspace = true
+ts-rs.workspace = true
+tempfile.workspace = true
+dunce.workspace = true
+encoding_rs.workspace = true
+chardetng.workspace = true
+trash.workspace = true
+tracing.workspace = true
+
+[dev-dependencies]
+serde_json.workspace = true
+
+[lints]
+workspace = true
