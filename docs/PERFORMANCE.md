@@ -178,6 +178,42 @@ faster and smaller, because large-file mode (above 32 MiB) pages the file
 instead of loading it. Real hardware with GPU compositing, and Windows,
 are still to be measured.
 
+### Native prototype (GPUI)
+
+`prototypes/gpui-viewer` is a read-only native viewer: GPUI 0.3 for the
+window and drawing, and the unchanged `saras-large-file` crate for the
+file. It was benchmarked with `scripts/bench/bench.sh` against the
+release build of Saras and against Mousepad. Same container: Xvfb, no
+GPU (Mesa software rendering), warm cache, 5 runs after 1 warm-up (3 runs
+for 1 GB), memory as PSS after 2 s.
+
+| File | GPUI prototype | Saras (release) | Mousepad |
+|---|---|---|---|
+| 1 KB | **88 ms**, 125 MB | 1158 ms, 259 MB | 186 ms, 69 MB |
+| 10 MB | **106 ms**, 126 MB | 1338 ms, 297 MB | 434 ms, 116 MB |
+| 100 MB | **104 ms**, 127 MB | 1330 ms, 307 MB | 2575 ms, 473 MB |
+| 1 GB | **98 ms**, 127 MB | 1047 ms, 269 MB | not run |
+
+Prototype start-up marks (1 KB file, 3 warm runs): `app-ready` 11–24 ms,
+`window-open` 86–119 ms, `files-painted` 93–125 ms. Open time doesn't
+depend on file size, because only the visible lines are read; the line
+index finishes in the background. On the first run after the build,
+creating the OpenGL context in Mesa's software renderer took about 700 ms.
+Later runs were fast.
+
+Notes on these numbers:
+
+- They come from software rendering, not a GPU. On real hardware all three
+  editors should start faster, and the prototype's memory moves partly
+  into the GPU driver. Some of its 125 MB is likely Mesa's software
+  renderer, so the memory comparison with Mousepad isn't settled until
+  it's measured on real hardware.
+- The prototype is a viewer only. It has no editing, syntax highlighting,
+  tabs, explorer or settings, and a full editor would start somewhat
+  later. Even so, it's 10× faster than the current Saras: the web engine
+  alone takes longer to start than the whole prototype.
+- Windows has not been tried.
+
 ### Diagrams (Phase 4)
 
 Debug app in the real webview, single runs, wall clock over WebDriver

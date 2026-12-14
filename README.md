@@ -134,6 +134,7 @@ packages/ui/             React UI primitives and design tokens
 packages/shared-types/   TypeScript IPC types generated from Rust (ts-rs)
 tests/e2e/               WebdriverIO and tauri-driver end-to-end tests
 scripts/bench/           Open-time and memory benchmarks against other editors
+prototypes/gpui-viewer/  Experiment: native GPUI viewer for large files (not built with the app)
 docs/                    Architecture, security, API, ADRs
 ```
 
