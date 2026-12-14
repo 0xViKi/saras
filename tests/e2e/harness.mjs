@@ -120,12 +120,13 @@ export class Harness {
     db.close();
   }
 
-  async launch() {
+  /** Start the app. `args` are passed on its command line. */
+  async launch({ args = [] } = {}) {
     this.browser = await remote({
       hostname: "127.0.0.1",
       port: this.port,
       logLevel: "error",
-      capabilities: { "tauri:options": { application: BINARY } },
+      capabilities: { "tauri:options": { application: BINARY, args } },
     });
     await this.browser.$("body[data-ready='true']").waitForExist({ timeout: 20000 });
     return this.browser;

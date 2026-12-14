@@ -2,6 +2,7 @@
 // (`allow-<command>`) that must be granted explicitly in `capabilities/`.
 const COMMANDS: &[&str] = &[
     "bootstrap",
+    "perf_mark",
     "open_folder_dialog",
     "open_recent_folder",
     "close_folder",

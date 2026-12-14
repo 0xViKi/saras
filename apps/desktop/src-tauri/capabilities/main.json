@@ -15,6 +15,7 @@
     "clipboard-manager:allow-write-text",
     "clipboard-manager:allow-read-text",
     "allow-bootstrap",
+    "allow-perf-mark",
     "allow-open-folder-dialog",
     "allow-open-recent-folder",
     "allow-close-folder",

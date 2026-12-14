@@ -163,6 +163,20 @@ example:
 SARAS_LOG=saras=debug,saras_file_service=trace pnpm dev
 ```
 
+## Start-up timing
+
+`SARAS_PERF=1` prints start-up marks to stderr; `SARAS_PERF=<file>`
+appends them to a file instead (use this on Windows, where release builds
+have no console). Files and folders named on the command line are opened
+after the session is restored:
+
+```bash
+SARAS_PERF=1 target/release/saras ~/bench/test-10M.txt
+```
+
+The marks and the benchmark scripts in `scripts/bench/` are described in
+[PERFORMANCE.md](PERFORMANCE.md).
+
 ## Data location
 
 The SQLite database (`saras.db`) lives in the Tauri app data directory:

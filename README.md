@@ -13,6 +13,7 @@ TypeScript and CodeMirror 6.
 
 - Desktop shell (Tauri 2) with an activity bar, a resizable explorer sidebar,
   a tab bar, an editor and a status bar.
+- Open files and folders from the command line (`saras notes.md src/`).
 - Open a folder (native dialog, recent folders, or drag and drop). The file
   explorer has lazy loading, live refresh from a filesystem watcher, new
   file/folder, inline rename, delete to trash, drag to move, and copy path.
@@ -132,6 +133,7 @@ packages/themes/         Theme model, presets, validation and contrast checks
 packages/ui/             React UI primitives and design tokens
 packages/shared-types/   TypeScript IPC types generated from Rust (ts-rs)
 tests/e2e/               WebdriverIO and tauri-driver end-to-end tests
+scripts/bench/           Open-time and memory benchmarks against other editors
 docs/                    Architecture, security, API, ADRs
 ```
 

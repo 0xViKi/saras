@@ -32,6 +32,11 @@ Grants are created only by user actions handled on the Rust side:
 
 - native Open File, Open Folder and Save As dialogs;
 - files or folders dropped onto the window by the OS;
+- files or folders named on the command line when Saras starts
+  (`saras notes.md src/`). They are granted by the same `grant_file` and
+  `grant_folder` calls the dialogs use, and added to the recent list in
+  the same way. Paths that do not exist are refused and reported; options
+  (`-x`) are ignored. Opening a path never runs anything in it;
 - the recent list: the UI can ask to reopen a recent folder, and a path
   from a restored session is re-granted if it matches a recent file or
   lies inside a recent folder. The recent list itself is only written by
@@ -262,3 +267,14 @@ are in the OS credential store (see [AI providers](#ai-providers)).
 Please report security issues privately via GitHub's
 "Report a vulnerability" (security advisories) on this repository rather
 than in a public issue.
+
+## Start-up timing log
+
+`SARAS_PERF` turns on a start-up timing log (see
+[PERFORMANCE.md](PERFORMANCE.md)). Each line holds only the process id,
+a mark name from a fixed list, and milliseconds since `main`; no file
+paths, file names or document contents. The front-end can add only its
+own three marks through `perf_mark`: the argument is an enum, so any other
+text is rejected before it reaches the log. The log is written to stderr
+or to the file named by the variable, which is chosen by whoever starts
+the process.

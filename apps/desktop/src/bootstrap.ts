@@ -16,6 +16,8 @@ import { loadAiConfig } from "./ai/config";
 import { loadHistory } from "./ai/chat";
 import { userSnippetExtension } from "./tools/snippetSource";
 import { registerAppCommands } from "./commands/appCommands";
+import { contentPainted, enablePerf, perfMark } from "./perf";
+import type { StartupPaths } from "@saras/shared-types";
 import {
   checkDocsOnDisk,
   docTitle,
@@ -41,6 +43,7 @@ import { handleTreeChanges, openGrantedFolder, refreshRecents, useWorkspace } fr
  *  return a function that restores the session in the background. */
 export async function bootstrap(): Promise<() => Promise<void>> {
   const boot = await ipc.bootstrap();
+  enablePerf(boot.perf);
   setPlatformFromOs(boot.platform);
   const rejected = initSettings(boot.settings);
   const rejectedBindings = initKeybindings(boot.keybindings);
@@ -65,10 +68,36 @@ export async function bootstrap(): Promise<() => Promise<void>> {
     if (zoom !== 1) void getCurrentWebview().setZoom(zoom);
     watchSession();
     await wireWindow();
+    // Files named on the command line open after the session, so the last
+    // one is the active tab.
+    const opened = await openStartupPaths(boot.startup);
     // Marks the end of start-up, for end-to-end tests and timing.
     document.body.dataset.ready = "true";
     performance.mark("saras:ready");
+    perfMark("ready");
+    if (opened) {
+      await contentPainted();
+      perfMark("files-painted");
+    }
   };
+}
+
+/** Open the (already granted) command-line paths. Returns whether any file
+ *  was opened (folders have no content to time). */
+async function openStartupPaths(startup: StartupPaths): Promise<boolean> {
+  for (const p of startup.paths) {
+    if (p.isDirectory) await openGrantedFolder(p.path);
+    else await openFile(p.path);
+  }
+  if (startup.paths.length) void refreshRecents();
+  if (startup.refused.length) {
+    toast(
+      "warning",
+      `Could not open ${startup.refused.length === 1 ? "a path" : `${startup.refused.length} paths`} from the command line`,
+      startup.refused.map((r) => `${r.path}: ${r.reason}`).join("\n"),
+    );
+  }
+  return startup.paths.some((p) => !p.isDirectory);
 }
 
 async function wireWindow(): Promise<void> {

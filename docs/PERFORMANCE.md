@@ -88,6 +88,79 @@ being applied, including starting the worker and loading Prettier for
 the first time. Later runs were not measured reliably and are not
 reported.
 
+### Start-up timing log
+
+`SARAS_PERF=1` writes one line per start-up mark to stderr;
+`SARAS_PERF=<file>` appends them to that file instead (Windows release
+builds have no console). The log is off by default. A line looks like
+this:
+
+```text
+saras-perf pid=2725 mark=files-painted ms=1375.2
+```
+
+`ms` counts from the start of `main`. That excludes the time the OS
+spends loading the executable and its libraries, so external timing (see
+below) gives larger numbers. The marks, in order:
+
+| Mark | Meaning |
+|---|---|
+| `main` | `main` entered (always 0) |
+| `setup` | Native set-up done: database open, command-line paths granted |
+| `page-load-started` | The webview started loading the UI |
+| `page-load-finished` | The UI's HTML and scripts finished loading |
+| `bootstrap` | The UI's code is running and asked for its start-up data |
+| `first-paint` | The first UI frame was painted |
+| `ready` | Session restored and command-line paths opened; the window accepts input |
+| `files-painted` | Files named on the command line are open and their text painted (only when files were given) |
+
+The log holds only the process id, mark names and times; no paths,
+file names or contents (see [SECURITY.md](SECURITY.md)).
+
+One run of the debug build under Xvfb, opening a 1 MB file:
+
+| main | setup | page-load-started | page-load-finished | bootstrap | first-paint | ready | files-painted |
+|---|---|---|---|---|---|---|---|
+| 0 | 147 | 731 | 852 | 1029 | 1167 | 1326 | 1375 ms |
+
+The 580 ms between `setup` and `page-load-started` is the webview
+starting. In a debug build the UI is served unminified.
+
+### Comparing with other editors
+
+`scripts/bench/` holds the tools (see its README):
+
+- `make-files.py` or `make-files.ps1` write test files from 1 KB to 1 GB.
+- `bench.sh` (Linux, X11) and `bench.ps1` (Windows) start each editor with
+  a file. Each one times how long a visible window titled with the file
+  name takes to appear, adds Saras's own `files-painted` time when present,
+  and sums the memory of the editor's processes. It prints a Markdown
+  table of medians.
+
+The scripts only measure and stop processes they started themselves,
+tracked by PID. They never stop anything by name or window title.
+
+A first check with `bench.sh` in the development container: debug Saras
+against Mousepad 0.6 (a GTK text editor), Xvfb, warm cache, 5 runs after
+1 warm-up, memory as PSS after 2 s. This is not a release-build
+comparison; it shows that the method works and roughly where Saras
+stands:
+
+| Editor | File | Open (median) | Range | Saras `files-painted` | Memory |
+|---|---|---|---|---|---|
+| Saras (debug) | 1 KB | 1268 ms | 658–1298 ms | 1269 ms | 287 MB |
+| Mousepad | 1 KB | 193 ms | 183–216 ms | – | 68 MB |
+| Saras (debug) | 10 MB | 1651 ms | 1280–1742 ms | 1651 ms | 324 MB |
+| Mousepad | 10 MB | 463 ms | 433–479 ms | – | 113 MB |
+| Saras (debug) | 100 MB | 1604 ms | 1089–1652 ms | 1603 ms | 327 MB |
+| Mousepad | 100 MB | 2789 ms | 2732–2844 ms | – | 470 MB |
+
+As expected for a webview application, Saras starts more slowly and uses
+more memory than a native GTK editor for small files. From 100 MB it is
+faster and smaller, because large-file mode (above 32 MiB) pages the file
+instead of loading it. Release builds on real hardware, and Windows, are
+still to be measured.
+
 ### Diagrams (Phase 4)
 
 Debug app in the real webview, single runs, wall clock over WebDriver
@@ -151,8 +224,9 @@ measured.
 
 ## Not measured yet
 
-Typing latency, open/save time by file size in the standard editor,
-memory use with many tabs and groups, quick-open indexing time on large
+Release-build start-up and open times (the tools are in
+`scripts/bench/`), typing latency, save time by file size in the standard
+editor, memory use with many tabs and groups, quick-open indexing time on large
 repositories, completion and language-server latency, terminal
 throughput, Git status time on large repositories, and anything on
 Windows or in a release build of the app.

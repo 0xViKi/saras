@@ -8,6 +8,7 @@ import { createRoot } from "react-dom/client";
 import { App } from "./App";
 import { bootstrap } from "./bootstrap";
 import { isNativeShell } from "./ipc/client";
+import { afterPaint, perfMark } from "./perf";
 
 const root = createRoot(document.getElementById("root")!);
 
@@ -39,6 +40,7 @@ async function main() {
         <App />
       </StrictMode>,
     );
+    void afterPaint().then(() => perfMark("first-paint"));
     await restore();
   } catch (err) {
     console.error(err);
