@@ -5,6 +5,14 @@
  */
 import { Channel, invoke } from "@tauri-apps/api/core";
 import type {
+  AiError,
+  AiReply,
+  ChatEvent,
+  ChatMessage,
+  KeyLocation,
+  KeyStatus,
+  KeychainStatus,
+  ProviderConfig,
   FileHashes,
   HashAlgorithm,
   HashProgress,
@@ -56,12 +64,12 @@ import { AppError } from "./errors";
 
 export const isNativeShell = (): boolean => typeof window !== "undefined" && "__TAURI_INTERNALS__" in window;
 
-async function call<T>(cmd: string, args?: Record<string, unknown>): Promise<T> {
+async function call<T>(cmd: string, args?: Record<string, unknown> | Uint8Array, headers?: Record<string, string>): Promise<T> {
   if (!isNativeShell()) {
     throw new AppError("unavailable", "This build of Saras must run inside the desktop application.");
   }
   try {
-    return await invoke<T>(cmd, args);
+    return await invoke<T>(cmd, args, headers ? { headers } : undefined);
   } catch (err) {
     throw AppError.from(err);
   }
@@ -186,6 +194,33 @@ export const ipc = {
     return call<FileHashes>("tools_hash_file", { path, algorithms, opId, onProgress: channel });
   },
   toolsCancel: (opId: number) => call<void>("tools_cancel", { opId }),
+
+  // AI (keys stay native: the UI can only set, delete and ask about them)
+  aiKeychainStatus: () => call<KeychainStatus>("ai_keychain_status"),
+  aiKeyStatus: (provider: string) => call<KeyStatus>("ai_key_status", { provider }),
+  aiSetKey: (provider: string, endpoint: string, key: string, location: KeyLocation) =>
+    call<KeyStatus>("ai_set_key", { provider, endpoint, key, location }),
+  aiDeleteKey: (provider: string) => call<void>("ai_delete_key", { provider }),
+  aiChat: (provider: string, config: ProviderConfig, messages: ChatMessage[], requestId: number, onEvent: (e: ChatEvent) => void) => {
+    const channel = new Channel<ChatEvent>();
+    channel.onmessage = onEvent;
+    return call<AiReply>("ai_chat", { provider, config, messages, requestId, onEvent: channel });
+  },
+  aiCancel: (requestId: number) => call<void>("ai_cancel", { requestId }),
+  aiListModels: async (provider: string, config: ProviderConfig): Promise<{ Ok: string[] } | { Err: AiError }> =>
+    call("ai_list_models", { provider, config }),
+
+  // Exports
+  exportDialog: (suggestedName: string, directory: string | null, filterName: string, extensions: string[]) =>
+    call<string | null>("export_dialog", { suggestedName, directory, filterName, extensions }),
+  writeBinaryFile: (path: string, bytes: Uint8Array) => call<void>("write_binary_file", bytes, { "x-saras-path": encodeURIComponent(path) }),
+  exportPdf: (path: string, png: Uint8Array, widthPt: number, heightPt: number, title: string) =>
+    call<void>("export_pdf", png, {
+      "x-saras-path": encodeURIComponent(path),
+      "x-saras-width": String(widthPt),
+      "x-saras-height": String(heightPt),
+      "x-saras-title": encodeURIComponent(title),
+    }),
 
   // Local store
   getSettings: (scope: string) => call<Record<string, unknown> | null>("get_settings", { scope }),

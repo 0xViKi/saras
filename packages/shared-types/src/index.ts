@@ -93,3 +93,18 @@ export type { FileHashes } from "./generated/FileHashes";
 export type { HashAlgorithm } from "./generated/HashAlgorithm";
 export type { HashProgress } from "./generated/HashProgress";
 export type { HashResult } from "./generated/HashResult";
+
+// AI assistant
+export type { AiError } from "./generated/AiError";
+export type { AiErrorKind } from "./generated/AiErrorKind";
+export type { AiReply } from "./generated/AiReply";
+export type { ChatEvent } from "./generated/ChatEvent";
+export type { ChatMessage } from "./generated/ChatMessage";
+export type { ChatOutcome } from "./generated/ChatOutcome";
+export type { KeyLocation } from "./generated/KeyLocation";
+export type { KeyStatus } from "./generated/KeyStatus";
+export type { KeychainStatus } from "./generated/KeychainStatus";
+export type { ProviderConfig } from "./generated/ProviderConfig";
+export type { ProviderKind } from "./generated/ProviderKind";
+export type { Role } from "./generated/Role";
+export type { Usage } from "./generated/Usage";

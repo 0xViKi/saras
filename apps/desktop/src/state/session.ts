@@ -97,7 +97,7 @@ export function snapshotSession(): Session {
     }),
     editorLayout,
     activeGroupId,
-    layout: { sidebarVisible: layout.sidebarVisible, sidebarWidth: layout.sidebarWidth, zoom: layout.zoom, panelHeight: layout.panelHeight },
+    layout: { sidebarVisible: layout.sidebarVisible, sidebarWidth: layout.sidebarWidth, zoom: layout.zoom, panelHeight: layout.panelHeight, aiVisible: layout.aiVisible, aiWidth: layout.aiWidth },
   };
 }
 

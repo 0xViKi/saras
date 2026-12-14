@@ -1,4 +1,5 @@
 import {
+  Bot,
   ChevronRight,
   Copy,
   FilePlus2,
@@ -12,6 +13,8 @@ import {
   X,
   SquareTerminal,
 } from "lucide-react";
+import { getSetting } from "../../settings/store";
+import { addFileToContext } from "../../ai/commands";
 import { useCallback, useMemo, useRef, useState } from "react";
 import { newTerminal } from "../../state/terminal";
 import { useGitDecoration } from "../../state/git";
@@ -194,6 +197,7 @@ function FolderTree({ root }: { root: string }) {
     if (entry && entry.kind !== "directory") {
       items.push({ id: "open", label: "Open", onSelect: () => void openFile(entry.path) });
       items.push({ id: "openToSide", label: "Open to the Side", onSelect: () => void openToSide(entry.path) });
+      if (getSetting("ai.enabled")) items.push({ id: "aiContext", label: "Add to AI Context", icon: <Bot size={14} />, onSelect: () => void addFileToContext(entry.path) });
       items.push({ kind: "separator" });
     }
     items.push(

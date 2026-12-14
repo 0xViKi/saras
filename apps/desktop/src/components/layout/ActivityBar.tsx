@@ -1,4 +1,5 @@
-import { Files, GitBranch, ListTree, Search, Settings } from "lucide-react";
+import { Bot, Files, GitBranch, ListTree, Search, Settings } from "lucide-react";
+import { useSetting } from "../../settings/store";
 import { groupChanges, useGit } from "../../state/git";
 import { IconButton } from "@saras/ui";
 import { shortcutFor } from "../../commands/keyboard";
@@ -28,6 +29,8 @@ function ScmBadge() {
 export function ActivityBar() {
   const visible = useLayout((s) => s.sidebarVisible);
   const view = useLayout((s) => s.sidebarView);
+  const aiVisible = useLayout((s) => s.aiVisible);
+  const aiEnabled = useSetting("ai.enabled");
   const withKey = (label: string, cmd: string) => {
     const key = shortcutFor(cmd);
     return key ? `${label} (${key})` : label;
@@ -66,6 +69,11 @@ export function ActivityBar() {
         </IconButton>
       ))}
       <div className="activity-bar__spacer" />
+      {aiEnabled && (
+        <IconButton size="lg" label={withKey("AI Assistant", "ai.toggle")} active={aiVisible} className="activity-bar__item" onClick={() => runCommand("ai.toggle")} data-ai-toggle>
+          <Bot size={20} strokeWidth={1.6} />
+        </IconButton>
+      )}
       <IconButton size="lg" label={withKey("Settings", "workbench.openSettings")} className="activity-bar__item" onClick={() => runCommand("workbench.openSettings")}>
         <Settings size={20} strokeWidth={1.6} />
       </IconButton>

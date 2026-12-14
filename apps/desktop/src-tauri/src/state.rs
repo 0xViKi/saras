@@ -30,6 +30,10 @@ pub struct AppState {
     pub lsp: saras_lsp::LspManager,
     /// Cancel flags of running utility operations (file hashing).
     ops: Mutex<HashMap<u32, Arc<AtomicBool>>>,
+    /// AI provider keys (OS credential store or this session only).
+    pub secrets: saras_secrets::Secrets,
+    /// Running AI requests.
+    pub ai: crate::commands::ai::AiRequests,
 }
 
 impl AppState {
@@ -48,6 +52,8 @@ impl AppState {
             git: Default::default(),
             lsp: saras_lsp::LspManager::new(),
             ops: Mutex::new(HashMap::new()),
+            secrets: saras_secrets::Secrets::new(),
+            ai: Default::default(),
         }
     }
 

@@ -2,6 +2,8 @@
 //! resolves paths through the access registry, and runs filesystem or
 //! database work on the blocking thread pool so the main thread stays free.
 
+pub mod ai;
+pub mod export;
 pub mod files;
 pub mod git;
 pub mod large;

@@ -69,5 +69,5 @@ export {
   type LineChange,
   type LineChangeKind,
 } from "./changes";
-export { createDiffView, type DiffLayout, type DiffViewArgs, type DiffViewHandle } from "./diffView";
+export { createDiffView, createReviewView, type DiffLayout, type DiffViewArgs, type DiffViewHandle, type ReviewViewArgs, type ReviewViewHandle } from "./diffView";
 export * from "./lsp";

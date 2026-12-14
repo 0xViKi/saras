@@ -16,7 +16,8 @@ export type Overlay =
   | "shells"
   | "branches"
   | "workspaceSymbols"
-  | "snippets";
+  | "snippets"
+  | "aiFiles";
 
 export interface DialogButton<V extends string> {
   value: V;

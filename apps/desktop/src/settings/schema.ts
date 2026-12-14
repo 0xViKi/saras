@@ -4,7 +4,7 @@ import { BUILTIN_THEMES } from "@saras/themes";
  * Declarative settings schema. The settings UI, validation and defaults are
  * all derived from this list, so adding a setting means adding one entry.
  */
-export type SettingCategory = "Appearance" | "Workbench" | "Editor" | "Suggestions" | "Files" | "Explorer" | "Search" | "Terminal" | "Source Control" | "Formatting" | "Language Servers" | "Keyboard";
+export type SettingCategory = "Appearance" | "Workbench" | "Editor" | "Suggestions" | "Files" | "Explorer" | "Search" | "Terminal" | "Source Control" | "Formatting" | "Language Servers" | "AI" | "Keyboard";
 
 interface Base<K extends string, T> {
   key: K;
@@ -436,6 +436,54 @@ export const SETTINGS = [
     maxLength: 20000,
     default: "",
   },
+  {
+    key: "ai.enabled",
+    category: "AI",
+    title: "Enable the AI assistant",
+    description: "Show the AI sidebar and AI commands. Nothing is sent to any provider until you configure one and send a message.",
+    type: "boolean",
+    default: true,
+  },
+  {
+    key: "ai.workspaceMaxFiles",
+    category: "AI",
+    title: "Workspace context: maximum files",
+    description: "At most this many files are attached when you add the whole workspace as context. You always see the list before anything is sent.",
+    type: "number",
+    default: 40,
+    min: 1,
+    max: 1000,
+  },
+  {
+    key: "ai.workspaceMaxKB",
+    category: "AI",
+    title: "Workspace context: size limit",
+    description: "Total size of the files attached as workspace context, and the largest single file attached.",
+    type: "number",
+    unit: "KB",
+    default: 200,
+    min: 4,
+    max: 4096,
+  },
+  {
+    key: "ai.terminalLines",
+    category: "AI",
+    title: "Terminal context: lines",
+    description: "How many of the last terminal lines are attached as terminal context (a selection in the terminal is used instead when there is one).",
+    type: "number",
+    default: 200,
+    min: 10,
+    max: 5000,
+  },
+  {
+    key: "ai.instructions",
+    category: "AI",
+    title: "Extra instructions",
+    description: "Text added to every conversation's instructions, e.g. your preferred languages or style.",
+    type: "string",
+    maxLength: 4000,
+    default: "",
+  },
 ] as const satisfies readonly SettingDef[];
 
 export type SettingKey = (typeof SETTINGS)[number]["key"];
@@ -448,7 +496,7 @@ export const DEFAULT_SETTINGS = Object.fromEntries(SETTINGS.map((s) => [s.key, s
 /** Settings that apply to the whole application and cannot be set per
  *  workspace (keyboard handling, how quitting works, programs to run). */
 // git.path names a program to run, so a folder's settings file must not set it.
-const APPLICATION_SCOPED = new Set<string>(["keyboard.profile", "keyboard.vimCtrlKeys", "files.hotExit", "git.path", "lsp.autoStart", "lsp.servers", "terminal.customShellPath", "terminal.customShellArgs"]);
+const APPLICATION_SCOPED = new Set<string>(["keyboard.profile", "keyboard.vimCtrlKeys", "files.hotExit", "git.path", "lsp.autoStart", "lsp.servers", "terminal.customShellPath", "terminal.customShellArgs", "ai.enabled", "ai.workspaceMaxFiles", "ai.workspaceMaxKB", "ai.terminalLines", "ai.instructions"]);
 
 export function isApplicationScoped(key: string): boolean {
   return APPLICATION_SCOPED.has(key);

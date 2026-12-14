@@ -411,6 +411,22 @@ export async function runInTerminal(text: string): Promise<void> {
   focusTerminal(pane.key);
 }
 
+/** Text of the active terminal for AI context: the selection, or else the
+ *  last `maxLines` lines of its buffer. Null when there is no terminal. */
+export function terminalContext(maxLines = 200): { text: string; selection: boolean; name: string } | null {
+  const pane = activePane();
+  const inst = pane ? instances.get(pane.key) : undefined;
+  if (!pane || !inst) return null;
+  const sel = inst.term.getSelection();
+  if (sel.trim()) return { text: sel, selection: true, name: pane.name };
+  const buf = inst.term.buffer.active;
+  const lines: string[] = [];
+  const end = buf.length;
+  for (let i = Math.max(0, end - maxLines); i < end; i++) lines.push(buf.getLine(i)?.translateToString(true) ?? "");
+  while (lines.length && !lines[lines.length - 1]!.trim()) lines.pop();
+  return { text: lines.join("\n"), selection: false, name: pane.name };
+}
+
 /** Stop every shell (on window close). */
 export function killAllTerminals(): void {
   for (const tab of useTerminals.getState().tabs) for (const p of tab.panes) if (p.sessionId !== null) void ipc.terminalKill(p.sessionId).catch(() => undefined);

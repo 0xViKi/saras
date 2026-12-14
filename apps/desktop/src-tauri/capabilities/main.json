@@ -80,6 +80,16 @@
     "allow-lsp-log",
     "allow-tools-hash-text",
     "allow-tools-hash-file",
-    "allow-tools-cancel"
+    "allow-tools-cancel",
+    "allow-ai-keychain-status",
+    "allow-ai-key-status",
+    "allow-ai-set-key",
+    "allow-ai-delete-key",
+    "allow-ai-chat",
+    "allow-ai-cancel",
+    "allow-ai-list-models",
+    "allow-export-dialog",
+    "allow-write-binary-file",
+    "allow-export-pdf"
   ]
 }

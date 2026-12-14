@@ -68,6 +68,16 @@ const COMMANDS: &[&str] = &[
     "tools_hash_text",
     "tools_hash_file",
     "tools_cancel",
+    "ai_keychain_status",
+    "ai_key_status",
+    "ai_set_key",
+    "ai_delete_key",
+    "ai_chat",
+    "ai_cancel",
+    "ai_list_models",
+    "export_dialog",
+    "write_binary_file",
+    "export_pdf",
 ];
 
 fn main() {

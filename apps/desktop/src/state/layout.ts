@@ -7,6 +7,10 @@ export const SIDEBAR_MAX = 640;
 export const PANEL_DEFAULT = 260;
 export const PANEL_MIN = 100;
 
+export const AI_DEFAULT = 360;
+export const AI_MIN = 260;
+export const AI_MAX = 900;
+
 export type SidebarView = "explorer" | "search" | "scm" | "outline";
 export type PanelView = "terminal" | "problems";
 
@@ -20,6 +24,9 @@ export interface LayoutState {
   panelHeight: number;
   panelView: PanelView;
   panelMaximized: boolean;
+  /** The AI assistant on the right. */
+  aiVisible: boolean;
+  aiWidth: number;
 }
 
 export const DEFAULT_LAYOUT: LayoutState = {
@@ -32,6 +39,8 @@ export const DEFAULT_LAYOUT: LayoutState = {
   panelHeight: PANEL_DEFAULT,
   panelView: "terminal",
   panelMaximized: false,
+  aiVisible: false,
+  aiWidth: AI_DEFAULT,
 };
 
 export const useLayout = create<LayoutState>(() => DEFAULT_LAYOUT);
@@ -45,6 +54,8 @@ export function restoreLayout(raw: unknown): void {
       typeof r.sidebarWidth === "number" ? Math.min(SIDEBAR_MAX, Math.max(SIDEBAR_MIN, r.sidebarWidth)) : SIDEBAR_DEFAULT,
     zoom: typeof r.zoom === "number" ? clampZoom(r.zoom) : 1,
     panelHeight: typeof r.panelHeight === "number" ? Math.max(PANEL_MIN, Math.min(2000, r.panelHeight)) : PANEL_DEFAULT,
+    aiVisible: typeof r.aiVisible === "boolean" ? r.aiVisible : false,
+    aiWidth: typeof r.aiWidth === "number" ? Math.min(AI_MAX, Math.max(AI_MIN, r.aiWidth)) : AI_DEFAULT,
     zen: false,
   });
 }
@@ -71,4 +82,12 @@ export function togglePanel(): void {
 
 export function togglePanelMaximized(): void {
   useLayout.setState((s) => ({ panelMaximized: !s.panelMaximized, panelVisible: true }));
+}
+
+export function toggleAiSidebar(): void {
+  useLayout.setState((s) => ({ aiVisible: !s.aiVisible, zen: false }));
+}
+
+export function showAiSidebar(): void {
+  useLayout.setState({ aiVisible: true, zen: false });
 }

@@ -12,6 +12,8 @@ import { installLsp } from "./lsp/manager";
 import { addHostExtension } from "./documents/buffers";
 import { installToolSource } from "./tools/source";
 import { loadSnippets } from "./tools/snippets";
+import { loadAiConfig } from "./ai/config";
+import { loadHistory } from "./ai/chat";
 import { userSnippetExtension } from "./tools/snippetSource";
 import { registerAppCommands } from "./commands/appCommands";
 import {
@@ -56,6 +58,8 @@ export async function bootstrap(): Promise<() => Promise<void>> {
     if (rejected.length) toast("warning", "Some settings were invalid and were reset", rejected.join(", "));
     if (rejectedBindings.length) toast("warning", "Some keybindings were invalid and were ignored", rejectedBindings.join("\n"));
     void loadSnippets();
+    void loadAiConfig();
+    void loadHistory();
     await restoreSession(boot);
     const zoom = useLayout.getState().zoom;
     if (zoom !== 1) void getCurrentWebview().setZoom(zoom);

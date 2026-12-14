@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-ai-keychain-status"
+description = "Enables the ai_keychain_status command without any pre-configured scope."
+commands.allow = ["ai_keychain_status"]
+
+[[permission]]
+identifier = "deny-ai-keychain-status"
+description = "Denies the ai_keychain_status command without any pre-configured scope."
+commands.deny = ["ai_keychain_status"]

@@ -102,6 +102,16 @@ pub fn run() {
             commands::tools::tools_hash_text,
             commands::tools::tools_hash_file,
             commands::tools::tools_cancel,
+            commands::ai::ai_keychain_status,
+            commands::ai::ai_key_status,
+            commands::ai::ai_set_key,
+            commands::ai::ai_delete_key,
+            commands::ai::ai_chat,
+            commands::ai::ai_cancel,
+            commands::ai::ai_list_models,
+            commands::export::export_dialog,
+            commands::export::write_binary_file,
+            commands::export::export_pdf,
         ])
         .build(tauri::generate_context!())
         .expect("error while building Saras")

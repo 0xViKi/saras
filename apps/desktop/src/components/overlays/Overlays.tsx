@@ -20,7 +20,9 @@ import { SettingsPanel } from "../settings/SettingsPanel";
 import { KeybindingsPanel } from "../settings/KeybindingsPanel";
 import { SymbolIcon } from "../outline/SymbolIcon";
 import { openLocation, workspaceSymbols, type SymbolHit } from "../../lsp/manager";
-import { createDiffView, languageById, loadLanguage, type SymbolKind } from "@saras/editor";
+import { createDiffView, createReviewView, languageById, loadLanguage, type ReviewViewHandle, type SymbolKind } from "@saras/editor";
+import { useAiReview } from "../../ai/apply";
+import { addFileToContext } from "../../ai/commands";
 import { useFormatPreview } from "../../format/preview";
 import { snippetsFor, type Completion } from "@saras/editor";
 import { snippetsForLanguage } from "../../tools/snippets";
@@ -43,6 +45,8 @@ export function Overlays() {
       <WorkspaceSymbolPicker open={overlay === "workspaceSymbols"} />
       <FormatPreview />
       <SnippetPicker open={overlay === "snippets"} />
+      <QuickOpen open={overlay === "aiFiles"} onPickPath={(p) => void addFileToContext(p)} placeholder="Attach a file to the AI message" />
+      <AiReview />
       <SettingsPanel open={overlay === "settings"} onClose={closeOverlay} />
       <KeybindingsPanel open={overlay === "keybindings"} onClose={closeOverlay} />
       <DialogHost />
@@ -80,7 +84,7 @@ interface FileItem extends PickerItem {
   path: string;
 }
 
-function QuickOpen({ open }: { open: boolean }) {
+function QuickOpen({ open, onPickPath, placeholder }: { open: boolean; onPickPath?: (path: string) => void; placeholder?: string }) {
   const root = useWorkspace((s) => s.root);
   const showHidden = useSetting("explorer.showHidden");
   const recent = useWorkspace((s) => s.recentFiles);
@@ -132,9 +136,9 @@ function QuickOpen({ open }: { open: boolean }) {
       open={open}
       onClose={closeOverlay}
       items={items}
-      placeholder={root ? `Search files in ${basename(root)} by name` : "Open a folder to search files"}
+      placeholder={placeholder ?? (root ? `Search files in ${basename(root)} by name` : "Open a folder to search files")}
       status={status && <span><Clock size={11} /> {status}</span>}
-      onPick={(i) => void openFile(i.path)}
+      onPick={(i) => (onPickPath ? onPickPath(i.path) : void openFile(i.path))}
       emptyText={loading ? "Indexing…" : "No matching files"}
     />
   );
@@ -339,6 +343,60 @@ function SnippetPicker({ open }: { open: boolean }) {
 }
 
 /** Before/after diff of a format or minify, to accept or reject. */
+/** Review of an AI edit: inline diff with per-change Accept and Reject. */
+function AiReview() {
+  const request = useAiReview((s) => s.request);
+  const host = useRef<HTMLDivElement>(null);
+  const handle = useRef<ReviewViewHandle | null>(null);
+  const [remaining, setRemaining] = useState(0);
+  useEffect(() => {
+    if (!request || !host.current) return;
+    const parent = host.current;
+    let disposed = false;
+    void loadLanguage(languageById(request.languageId)).then((language) => {
+      if (disposed) return;
+      handle.current = createReviewView({ parent, original: request.original, proposed: request.proposed, language, wrap: true, onChange: setRemaining });
+      setRemaining(handle.current.remaining());
+    });
+    return () => {
+      disposed = true;
+      handle.current?.destroy();
+      handle.current = null;
+    };
+  }, [request]);
+  if (!request) return null;
+  return (
+    <Modal open onClose={() => request.resolve(null)} label={request.title} width="min(1100px, 94vw)" className="format-preview">
+      <div className="format-preview__head">
+        <div className="dialog__title">{request.title}</div>
+        <div className="dialog__message">{request.detail}</div>
+      </div>
+      <div className="format-preview__labels">
+        <span data-ai-review-remaining={remaining}>
+          {remaining} change{remaining === 1 ? "" : "s"} to review{remaining ? " (unreviewed changes are applied)" : ""}
+        </span>
+        <span>
+          <Button size="sm" variant="ghost" onClick={() => handle.current?.previous()}>
+            Previous
+          </Button>
+          <Button size="sm" variant="ghost" onClick={() => handle.current?.next()}>
+            Next
+          </Button>
+        </span>
+      </div>
+      <div className="format-preview__diff" ref={host} data-ai-review />
+      <div className="dialog__buttons">
+        <Button variant="primary" onClick={() => request.resolve(handle.current?.text() ?? request.proposed)} autoFocus data-ai-review-apply>
+          Apply
+        </Button>
+        <Button variant="ghost" onClick={() => request.resolve(null)} data-ai-review-cancel>
+          Reject All
+        </Button>
+      </div>
+    </Modal>
+  );
+}
+
 function FormatPreview() {
   const request = useFormatPreview((s) => s.request);
   const host = useRef<HTMLDivElement>(null);

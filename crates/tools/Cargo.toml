@@ -1,6 +1,6 @@
 [package]
 name = "saras-tools"
-description = "Developer utilities that need native code: streaming hashing"
+description = "Developer utilities that need native code: streaming hashing, PDF export"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
@@ -12,6 +12,9 @@ digest = "0.10"
 md-5 = "0.10"
 sha1 = "0.10"
 sha2 = "0.10"
+pdf-writer = "0.15"
+png = "0.18"
+miniz_oxide = "0.9"
 
 [dev-dependencies]
 tempfile.workspace = true

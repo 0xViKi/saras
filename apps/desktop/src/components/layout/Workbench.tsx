@@ -1,3 +1,4 @@
+import { useEffect } from "react";
 import { Splitter } from "@saras/ui";
 import { EditorArea } from "../editor/EditorArea";
 import { Explorer } from "../explorer/Explorer";
@@ -6,12 +7,20 @@ import { SearchView } from "../search/SearchView";
 import { ScmView } from "../scm/ScmView";
 import { Overlays } from "../overlays/Overlays";
 import { Panel } from "../panel/Panel";
-import { PANEL_DEFAULT, PANEL_MIN, SIDEBAR_DEFAULT, SIDEBAR_MAX, SIDEBAR_MIN, useLayout } from "../../state/layout";
+import { AI_DEFAULT, AI_MAX, AI_MIN, PANEL_DEFAULT, PANEL_MIN, SIDEBAR_DEFAULT, SIDEBAR_MAX, SIDEBAR_MIN, useLayout } from "../../state/layout";
+import { AiSidebar } from "../ai/AiSidebar";
+import { useSetting } from "../../settings/store";
 import { ActivityBar } from "./ActivityBar";
 import { StatusBar } from "./StatusBar";
 
 export function Workbench() {
-  const { sidebarVisible, sidebarWidth, sidebarView, zen, panelVisible, panelHeight, panelMaximized } = useLayout();
+  const { sidebarVisible, sidebarWidth, sidebarView, zen, panelVisible, panelHeight, panelMaximized, aiVisible, aiWidth } = useLayout();
+  const aiEnabled = useSetting("ai.enabled");
+  const showAi = aiVisible && aiEnabled && !zen;
+  // Keep notifications clear of the assistant's buttons.
+  useEffect(() => {
+    document.documentElement.style.setProperty("--toast-offset", showAi ? `${aiWidth}px` : "0px");
+  }, [showAi, aiWidth]);
   const showSidebar = sidebarVisible && !zen;
   const showPanel = panelVisible && !zen;
   return (
@@ -58,6 +67,14 @@ export function Workbench() {
             </>
           )}
         </div>
+        {showAi && (
+          <>
+            <Splitter side="right" size={aiWidth} min={AI_MIN} max={AI_MAX} defaultSize={AI_DEFAULT} onResize={(w) => useLayout.setState({ aiWidth: w })} />
+            <aside className="ai-pane" style={{ width: aiWidth }}>
+              <AiSidebar />
+            </aside>
+          </>
+        )}
       </div>
       {!zen && <StatusBar />}
       <Overlays />
