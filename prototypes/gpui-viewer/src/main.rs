@@ -12,8 +12,9 @@
 //! mark name and milliseconds since `main` only.
 
 use gpui::{
-    div, prelude::*, px, rgb, size, uniform_list, App, Bounds, Context, FocusHandle, KeyDownEvent, ScrollStrategy, SharedString,
-    TitlebarOptions, UniformListScrollHandle, Window, WindowBounds, WindowOptions,
+    div, prelude::*, px, rgb, size, uniform_list, App, Bounds, Context, FocusHandle, KeyDownEvent,
+    ScrollStrategy, SharedString, TitlebarOptions, UniformListScrollHandle, Window, WindowBounds,
+    WindowOptions,
 };
 use gpui_platform::application;
 use saras_large_file::LargeFile;
@@ -38,11 +39,21 @@ static START: OnceLock<Instant> = OnceLock::new();
 
 fn mark(name: &str) {
     let Some(start) = START.get() else { return };
-    let Some(target) = std::env::var_os("SARAS_PERF").filter(|v| !v.is_empty() && v != "0") else { return };
-    let line = format!("saras-perf pid={} mark={name} ms={:.1}\n", std::process::id(), start.elapsed().as_secs_f64() * 1000.0);
+    let Some(target) = std::env::var_os("SARAS_PERF").filter(|v| !v.is_empty() && v != "0") else {
+        return;
+    };
+    let line = format!(
+        "saras-perf pid={} mark={name} ms={:.1}\n",
+        std::process::id(),
+        start.elapsed().as_secs_f64() * 1000.0
+    );
     if target == "1" {
         let _ = std::io::stderr().write_all(line.as_bytes());
-    } else if let Ok(mut f) = std::fs::OpenOptions::new().create(true).append(true).open(PathBuf::from(target)) {
+    } else if let Ok(mut f) = std::fs::OpenOptions::new()
+        .create(true)
+        .append(true)
+        .open(PathBuf::from(target))
+    {
         let _ = f.write_all(line.as_bytes());
     }
 }
@@ -87,7 +98,10 @@ impl Viewer {
         let size = std::fs::metadata(path).map(|m| m.len()).unwrap_or(0);
         let mut viewer = Self {
             file,
-            name: path.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default(),
+            name: path
+                .file_name()
+                .map(|n| n.to_string_lossy().into_owned())
+                .unwrap_or_default(),
             size,
             progress,
             total: 0,
@@ -109,7 +123,9 @@ impl Viewer {
     /// Follow the indexer until it finishes, growing the line count.
     fn poll_index(&mut self, cx: &mut Context<Self>) {
         cx.spawn(async move |this, cx| loop {
-            cx.background_executor().timer(Duration::from_millis(100)).await;
+            cx.background_executor()
+                .timer(Duration::from_millis(100))
+                .await;
             let Ok(done) = this.update(cx, |v, cx| {
                 let done = v.progress.done.load(Ordering::Acquire);
                 if let Ok((lines, indexing)) = v.file.total_lines() {
@@ -134,7 +150,11 @@ impl Viewer {
         }
         match self.file.read_lines(chunk * CHUNK, CHUNK) {
             Ok(c) => {
-                let lines = c.lines.into_iter().map(|l| SharedString::from(l.text.replace('\t', "    "))).collect();
+                let lines = c
+                    .lines
+                    .into_iter()
+                    .map(|l| SharedString::from(l.text.replace('\t', "    ")))
+                    .collect();
                 self.chunks.insert(chunk, lines);
                 // Keep memory bounded: drop chunks far from this one.
                 if self.chunks.len() > 64 {
@@ -156,7 +176,9 @@ impl Viewer {
     }
 
     fn page(&self, window: &Window) -> usize {
-        ((window.viewport_size().height / px(LINE_HEIGHT)) as usize).saturating_sub(3).max(1)
+        ((window.viewport_size().height / px(LINE_HEIGHT)) as usize)
+            .saturating_sub(3)
+            .max(1)
     }
 
     fn on_key(&mut self, ev: &KeyDownEvent, window: &mut Window, cx: &mut Context<Self>) {
@@ -172,7 +194,8 @@ impl Viewer {
             _ => return,
         };
         self.first_line = target;
-        self.scroll.scroll_to_item_strict(target, ScrollStrategy::Top);
+        self.scroll
+            .scroll_to_item_strict(target, ScrollStrategy::Top);
         cx.notify();
     }
 }
@@ -204,7 +227,15 @@ impl Render for Viewer {
                             .flex()
                             .h(px(LINE_HEIGHT))
                             .whitespace_nowrap()
-                            .child(div().w(gutter).flex_none().pr_2().text_right().text_color(rgb(0x5c6370)).child(format!("{}", ix + 1)))
+                            .child(
+                                div()
+                                    .w(gutter)
+                                    .flex_none()
+                                    .pr_2()
+                                    .text_right()
+                                    .text_color(rgb(0x5c6370))
+                                    .child(format!("{}", ix + 1)),
+                            )
                             .child(div().pl_2().child(text))
                     })
                     .collect()
@@ -250,13 +281,21 @@ fn main() {
 
     application().run(move |cx: &mut App| {
         mark("app-ready");
-        let title = format!("{} — Saras (GPUI prototype)", path.file_name().map(|n| n.to_string_lossy()).unwrap_or_default());
+        let title = format!(
+            "{} — Saras (GPUI prototype)",
+            path.file_name()
+                .map(|n| n.to_string_lossy())
+                .unwrap_or_default()
+        );
         let bounds = Bounds::centered(None, size(px(1360.0), px(860.0)), cx);
         let path = path.clone();
         cx.open_window(
             WindowOptions {
                 window_bounds: Some(WindowBounds::Windowed(bounds)),
-                titlebar: Some(TitlebarOptions { title: Some(title.into()), ..Default::default() }),
+                titlebar: Some(TitlebarOptions {
+                    title: Some(title.into()),
+                    ..Default::default()
+                }),
                 ..Default::default()
             },
             move |window, cx| {
