@@ -1,6 +1,8 @@
+use crate::commands::large::LargeSession;
 use saras_core::{CoreError, CoreResult, ErrorKind};
 use saras_file_service::AccessRegistry;
 use saras_persistence::{RecentKind, Store};
+use saras_terminal::TerminalManager;
 use saras_workspace::WorkspaceWatcher;
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
@@ -22,6 +24,16 @@ pub struct AppState {
     watchers: Mutex<HashMap<PathBuf, WorkspaceWatcher>>,
     /// The running workspace search: its id and cancel flag.
     search: Mutex<Option<(u32, Arc<AtomicBool>)>>,
+    pub terminals: TerminalManager,
+    large: Mutex<(u32, HashMap<u32, Arc<LargeSession>>)>,
+    pub git: crate::commands::git::SharedGit,
+    pub lsp: saras_lsp::LspManager,
+    /// Cancel flags of running utility operations (file hashing).
+    ops: Mutex<HashMap<u32, Arc<AtomicBool>>>,
+    /// AI provider keys (OS credential store or this session only).
+    pub secrets: saras_secrets::Secrets,
+    /// Running AI requests.
+    pub ai: crate::commands::ai::AiRequests,
 }
 
 impl AppState {
@@ -35,6 +47,13 @@ impl AppState {
             store: Arc::new(store),
             watchers: Mutex::new(HashMap::new()),
             search: Mutex::new(None),
+            terminals: TerminalManager::new(),
+            large: Mutex::new((0, HashMap::new())),
+            git: Default::default(),
+            lsp: saras_lsp::LspManager::new(),
+            ops: Mutex::new(HashMap::new()),
+            secrets: saras_secrets::Secrets::new(),
+            ai: Default::default(),
         }
     }
 
@@ -120,6 +139,29 @@ impl AppState {
         }
     }
 
+    /// Register a cancellable operation.
+    pub fn begin_op(&self, id: u32) -> Arc<AtomicBool> {
+        let flag = Arc::new(AtomicBool::new(false));
+        let mut ops = self.ops.lock().unwrap_or_else(|e| e.into_inner());
+        if let Some(previous) = ops.insert(id, flag.clone()) {
+            previous.store(true, Ordering::Relaxed);
+        }
+        flag
+    }
+
+    pub fn cancel_op(&self, id: u32) {
+        if let Some(flag) = self.ops.lock().unwrap_or_else(|e| e.into_inner()).get(&id) {
+            flag.store(true, Ordering::Relaxed);
+        }
+    }
+
+    pub fn end_op(&self, id: u32) {
+        self.ops
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .remove(&id);
+    }
+
     /// Register a new search, cancelling the one before it.
     pub fn begin_search(&self, id: u32) -> Arc<AtomicBool> {
         let flag = Arc::new(AtomicBool::new(false));
@@ -139,6 +181,22 @@ impl AppState {
                 }
             }
         }
+    }
+
+    pub fn add_large_session(&self, session: Arc<LargeSession>) -> u32 {
+        let mut guard = self.large.lock().unwrap_or_else(|e| e.into_inner());
+        guard.0 += 1;
+        let id = guard.0;
+        guard.1.insert(id, session);
+        id
+    }
+
+    pub fn large_session(&self, id: u32) -> Option<Arc<LargeSession>> {
+        self.large.lock().ok()?.1.get(&id).cloned()
+    }
+
+    pub fn remove_large_session(&self, id: u32) -> Option<Arc<LargeSession>> {
+        self.large.lock().ok()?.1.remove(&id)
     }
 
     pub fn is_watching(&self, root: &Path) -> bool {

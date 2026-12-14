@@ -39,6 +39,9 @@ interface SessionDoc {
   scrollTop: number;
   /** Bookmarked line numbers. */
   bookmarks?: number[];
+  /** Opened in the hex viewer by choice (large and binary files are
+   *  detected again on restore). */
+  viewer?: "hex";
 }
 
 interface SessionGroup {
@@ -81,6 +84,7 @@ export function snapshotSession(): Session {
         selection: sel ? { anchor: sel.anchor, head: sel.head } : null,
         scrollTop: registry.scrollTop(d.id),
         bookmarks: state ? bookmarkLines(state) : [],
+        ...(d.viewer === "hex" ? { viewer: "hex" as const } : {}),
       };
     }),
     groups: groupIds(editorLayout).map((g) => {
@@ -93,7 +97,7 @@ export function snapshotSession(): Session {
     }),
     editorLayout,
     activeGroupId,
-    layout: { sidebarVisible: layout.sidebarVisible, sidebarWidth: layout.sidebarWidth, zoom: layout.zoom },
+    layout: { sidebarVisible: layout.sidebarVisible, sidebarWidth: layout.sidebarWidth, zoom: layout.zoom, panelHeight: layout.panelHeight, aiVisible: layout.aiVisible, aiWidth: layout.aiWidth },
   };
 }
 
@@ -232,7 +236,7 @@ export async function restoreSession(boot: Bootstrap): Promise<void> {
       };
       if (d.path) {
         opened.push(
-          openFile(d.path, { activate: false, groupId: firstGroupOf(d.id), restore, recovered: rec?.content }).then(() => {
+          openFile(d.path, { activate: false, groupId: firstGroupOf(d.id), restore, recovered: rec?.content, viewer: d.viewer === "hex" ? "hex" : undefined }).then(() => {
             if (d.pinned) togglePin(d.id);
             restoreBookmarks(d);
           }),

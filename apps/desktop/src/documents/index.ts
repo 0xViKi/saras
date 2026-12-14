@@ -11,6 +11,7 @@ export {
   closeSaved,
   reopenClosed,
   reloadDoc,
+  reopenAs,
   reopenWithEncoding,
   setSaveEncoding,
   setLineEnding,
@@ -22,6 +23,8 @@ export {
   onPathMoved,
   onPathDeleted,
   languageForPath,
+  openDiff,
+  openTool,
 } from "./lifecycle";
 export { saveDoc, saveAll } from "./save";
 export { checkDocsOnDisk, handleDiskChanges, flushAllRecovery, recomputeDirty, recoveryMeta } from "./changes";

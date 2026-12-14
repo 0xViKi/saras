@@ -1,7 +1,7 @@
 # Architecture
 
-This document describes the system as it is in Phase 1, and where the
-later phases plug in.
+This document describes the system as it is at the end of Phase 4, and
+where the later phases plug in.
 
 ## Overview
 
@@ -19,15 +19,20 @@ later phases plug in.
                 │ events                        │ invoke (JSON, typed by ts-rs)
 ┌───────────────┴───────────────────────────────▼────────────────────────┐
 │ Rust shell (apps/desktop/src-tauri)                                    │
-│   commands/   files, workspace, store, bootstrap                       │
-│   state.rs    AppState { AccessRegistry, Store, watchers }             │
+│   commands/   files, workspace, store, search, large, terminal, git,   │
+│               lsp, tools                                               │
+│   state.rs    AppState { AccessRegistry, Store, watchers, terminals,   │
+│               large files, git repos, language servers, operations }   │
 ├────────────────────────────────────────────────────────────────────────┤
-│ crates/file-service   crates/persistence   crates/workspace   core     │
-└────────────────────────────────────────────────────────────────────────┘
+│ core  file-service  persistence  workspace  search  large-file         │
+│ terminal  git  lsp  tools                                              │
+└───────────────────┬────────────────────────────────────────────────────┘
+                    │ child processes (only on user action)
+          shells (PTY) · git CLI · language servers (stdio)
 ```
 
 The Rust side owns everything that touches the operating system: files,
-the database, watchers and dialogs. The webview never gets general
+the database, watchers, dialogs and child processes. The webview never gets general
 filesystem access. It calls a small, fixed set of commands, and every path
 argument is checked against the access registry (see
 [SECURITY.md](SECURITY.md)).
@@ -41,6 +46,13 @@ argument is checked against the access registry (see
 | `saras-persistence` | SQLite `Store` (WAL, migrations via `PRAGMA user_version`): settings by scope, recent paths, session blob, hot-exit recovery entries. |
 | `saras-workspace` | `WorkspaceWatcher` (notify, debounced batches, noise filtering) and `list_files` (gitignore-aware walk for quick open). |
 | `saras-search` | Workspace search and replace: parallel gitignore-aware walk, Rust `regex` (linear time, size-limited), the editor's encoding detection, streaming results, cancellation, and stamp-checked replace that keeps encoding and line endings. |
+| `saras-large-file` | Files too big for the editor: sparse background line index (memchr), on-demand line reads, line-level piece-table edits, streaming atomic save with re-index, cancellable search over a snapshot. |
+| `saras-terminal` | Shell discovery per platform and PTY sessions (portable-pty, ConPTY on Windows) with incremental UTF-8 decoding of output. |
+| `saras-git` | Drives the `git` CLI in machine-readable formats: status (porcelain v2), file contents at revisions, stage/unstage/discard, commit, history, branches, remote operations with cancellation, and detection of repository config that would run programs. |
+| `saras-lsp` | Language-server processes: stdio transport with `Content-Length` framing and size limits, stderr log tail, graceful stop, program resolution (PATH, `.cmd`/`.bat` on Windows). The protocol itself is handled in the frontend. |
+| `saras-tools` | Streaming hashing (MD5, SHA-1, SHA-2) with progress and cancellation; PNG to one-page PDF for diagram export. |
+| `saras-secrets` | API keys in the OS credential store (`keyring`), bound to an endpoint origin, with an in-memory session store as fallback. |
+| `saras-ai` | Chat with OpenAI, Anthropic, Gemini, Ollama and OpenAI-compatible servers: request building and response parsing per provider (`protocol.rs`), streaming over SSE or NDJSON, cancellation, timeouts, size limits and key redaction (`client.rs`). |
 | `saras-desktop` | Tauri app: command handlers, app state, drag and drop, logging. |
 
 Each crate is testable without Tauri. Command handlers are thin: they
@@ -141,8 +153,9 @@ on load and on import.
 There are two scopes. User settings are stored as `global`; overrides
 for a folder are stored as `workspace:<folder path>` and loaded when the
 folder opens. The effective value is the override if there is one. A few
-settings (keyboard profile, hot exit) apply to the whole application and
-cannot be overridden. User keybindings are stored separately, as
+settings (keyboard profile, hot exit, and every setting that names a
+program to run) apply to the whole application and cannot be
+overridden. User keybindings are stored separately, as
 `keybindings`.
 
 ### Search
@@ -166,6 +179,89 @@ restored with their unsaved content and marked dirty. A document whose
 file changed on disk meanwhile gets a conflict banner instead of a silent
 merge.
 
+### Bottom panel and terminal
+
+The bottom panel hosts Problems and Terminal views. Terminals are
+xterm.js instances kept outside React; each pane owns a native PTY session
+whose output arrives over a Tauri channel. While a terminal has focus,
+only terminal and panel shortcuts are resolved, so keys such as Ctrl+W
+and Ctrl+K reach the shell.
+
+### Viewers and tool tabs
+
+A document has a `viewer`: the text editor (default), `large`, `hex`,
+`diff` or `tool`. Non-editor viewers are React components in the same
+tab and group system. The diff viewer (`@codemirror/merge`) compares any
+two sides: a Git revision, the index, the working tree, the saved file on
+disk or an open buffer. Tool tabs (encode/decode, hashing, JSON, regex,
+colour, UUID, timestamps, snippets, Markdown and diagram previews) keep their inputs
+per tab in `tools/toolState.ts`, so switching tabs does not lose them, and
+read from or write back to the last text editor (`tools/source.ts`).
+
+### AI assistant
+
+`ai/` holds the frontend side: provider configuration (`config.ts`,
+persisted in its own settings scope, without keys), context collection
+(`context.ts`: selection, documents, files, workspace with limits,
+terminal output, problems), prompt assembly (`prompt.ts`), the chat
+store with streaming and history (`chat.ts`), and applying code blocks
+(`apply.ts`). A code block is applied through an editable review
+(`createReviewView` in `@saras/editor`, built on `@codemirror/merge`),
+then dispatched to the buffer as one undoable change. The edit is
+recorded so the chat can revert it. The sidebar (`components/ai/`) sits
+to the right of the editor area.
+
+### Diagrams
+
+- **Mermaid** (`diagrams/mermaid.ts`) is loaded on first use and renders
+  one diagram at a time. A Mermaid document gets a preview tool tab
+  (`components/diagrams/MermaidPreview.tsx`) that re-renders as the text
+  changes and keeps the last good diagram under any error.
+- **Whiteboards:** an `.excalidraw` document is a normal text document
+  (JSON) shown by `ExcalidrawView` instead of the editor. Canvas edits
+  are serialized back into the buffer, so saving, dirty state, hot exit
+  and the text view all keep working. Text changes made elsewhere are
+  loaded into the canvas. Excalidraw is loaded lazily (`excalidrawLib.ts`);
+  its fonts are served from the app (`vite.config.ts`).
+- **Templates** (`mermaidTemplates.ts`, `whiteboardTemplates.ts`) create
+  untitled documents. Whiteboard templates are element skeletons; arrow
+  geometry is computed from the shapes they connect.
+- **Conversion** uses `@excalidraw/mermaid-to-excalidraw`.
+- **Export** (`exporting.ts`) produces SVG text, PNG through a canvas and
+  PDF natively from that PNG.
+- **Markdown** previews draw Mermaid blocks and linked diagram files
+  (`embed.ts`).
+
+### Git
+
+`state/git.ts` opens the repository containing the workspace folder,
+asks for trust when needed, and refreshes status after filesystem events
+(debounced 250 ms). Explorer, tab and status-bar decorations and the
+Source Control view are derived from that one status. Gutter change
+markers compare the buffer with the index blob, which is fetched only
+when its id changes.
+
+### Language servers
+
+`lsp/manager.ts` builds on `@codemirror/lsp-client`. One server process
+runs per server definition and workspace folder; every open document of
+that language is synchronised to it (incrementally), whether or not it is
+shown. The native side only frames messages; requests from the server
+(configuration, workspace edits, message requests, progress) are
+answered in the frontend. Diagnostics are kept per document and feed the
+Problems panel and status bar. Servers start on user action, or when a
+matching file opens if `lsp.autoStart` is on.
+
+### Formatting and other workers
+
+Formatting and minification run in a module Web Worker
+(`format/worker.ts`) that imports Prettier and the minifiers lazily.
+Results come back as text; the main thread turns them into minimal edits
+(`@codemirror/merge` diff) and applies them as one undo step only if the
+document is unchanged since the request. Format on save hooks into the
+save pipeline before encoding. The regex tester uses its own worker,
+terminated on timeout.
+
 ## Generated IPC types
 
 Rust structs crossing the IPC boundary derive `ts_rs::TS`. Running
@@ -175,19 +271,10 @@ Rust structs crossing the IPC boundary derive `ts_rs::TS`. Running
 
 ## Where later phases attach
 
-- **Terminal (Phase 3):** a `saras-terminal` crate (portable-pty) with
-  streaming over Tauri channels, as workspace search does, and an
-  xterm.js panel in a new bottom panel area of the layout.
-- **LSP, Git, formatting (Phase 3):** new crates behind the same command
-  and access-registry pattern. LSP traffic over channels, not `invoke`.
-  Symbols from a language server can replace the syntax-tree symbols
-  behind the same outline and breadcrumbs.
-- **Large files (Phase 3):** a separate viewer that pages through the
-  file natively instead of loading it into an `EditorState`.
-- **Diagrams and AI (Phase 4):** secrets go to the OS keychain, never
-  SQLite.
 - **Web app and collaboration (Phase 5):** an Axum server reusing the
   `core`, `file-service`, `search` and `persistence` crates, with
   PostgreSQL in place of SQLite behind a storage trait. The edit replay
   between editor groups is the local precursor of collaborative sync.
 - **Plugins (Phase 6):** run with a declared permission manifest.
+  Language-server definitions and snippets are already plain data that a
+  plugin could contribute.

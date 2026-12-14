@@ -6,13 +6,20 @@ members = [
     "crates/persistence",
     "crates/workspace",
     "crates/search",
+    "crates/terminal",
+    "crates/large-file",
+    "crates/git",
+    "crates/lsp",
+    "crates/tools",
+    "crates/secrets",
+    "crates/ai",
     "apps/desktop/src-tauri",
 ]
 
 [workspace.package]
 version = "0.1.0"
 edition = "2021"
-rust-version = "1.80"
+rust-version = "1.88"
 license = "Apache-2.0"
 repository = "https://github.com/0xViKi/saras"
 
@@ -22,6 +29,13 @@ saras-file-service = { path = "crates/file-service" }
 saras-persistence = { path = "crates/persistence" }
 saras-workspace = { path = "crates/workspace" }
 saras-search = { path = "crates/search" }
+saras-terminal = { path = "crates/terminal" }
+saras-large-file = { path = "crates/large-file" }
+saras-git = { path = "crates/git" }
+saras-lsp = { path = "crates/lsp" }
+saras-tools = { path = "crates/tools" }
+saras-secrets = { path = "crates/secrets" }
+saras-ai = { path = "crates/ai" }
 
 serde = { version = "1.0", features = ["derive"] }
 serde_json = "1.0"

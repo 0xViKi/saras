@@ -1,4 +1,5 @@
 import {
+  changeMarkers,
   createEditorState,
   DEFAULT_EDITOR_OPTIONS,
   EditorView,
@@ -10,7 +11,8 @@ import {
   setLanguage,
   type EditorOptions,
 } from "@saras/editor";
-import type { EditorState, Extension } from "@saras/editor";
+import { Compartment } from "@saras/editor";
+import type { ChangeSet, EditorState, Extension } from "@saras/editor";
 import { registry, syncEdit } from "../state/docRegistry";
 import { useEditorStatus } from "../state/editorStatus";
 import { outlineDocChanged } from "../state/outline";
@@ -26,6 +28,30 @@ const loadedLanguages = new Map<string, LanguageSupport>();
 
 /** Editor-level part of the active keyboard profile (e.g. Vim). */
 let keyProfile: Extension = [];
+/** Gives the text a document's change markers compare with (set by the
+ *  Git module, so this module does not depend on it). */
+let changeBase: (docId: string) => string | null = () => null;
+
+/** Holds a document's language-server extension (empty when none). */
+export const lspCompartment = new Compartment();
+let lspExtension: (docId: string) => Extension = () => [];
+/** Told about every user edit, before other instances replay it. */
+let editHook: ((docId: string, changes: ChangeSet) => void) | null = null;
+
+export function setLspProviders(extension: (docId: string) => Extension, onEdit: (docId: string, changes: ChangeSet) => void): void {
+  lspExtension = extension;
+  editHook = onEdit;
+}
+
+/** Re-read a document's language-server extension into all its instances. */
+export function refreshLspExtension(docId: string): void {
+  if (registry.has(docId)) registry.broadcast(docId, [lspCompartment.reconfigure(lspExtension(docId))]);
+}
+
+export function setChangeBaseProvider(provider: (docId: string) => string | null): void {
+  changeBase = provider;
+}
+
 /** Extensions every buffer gets from the host (e.g. editor keymaps). */
 let hostKeymap: Extension = [];
 
@@ -59,14 +85,25 @@ export function editorOptionsFor(doc: DocMeta | undefined): EditorOptions {
   };
 }
 
+/** Extensions other modules add to every editor (e.g. user snippets). */
+const extraExtensions: ((id: string) => Extension)[] = [];
+
+export function addHostExtension(f: (id: string) => Extension): void {
+  extraExtensions.push(f);
+}
+
 function hostExtensions(id: string, groupId: string): Extension[] {
   return [
     hostKeymap,
+    ...extraExtensions.map((f) => f(id)),
+    changeMarkers(() => changeBase(id)),
+    lspCompartment.of(lspExtension(id)),
     EditorView.updateListener.of((u) => {
       let edited = false;
       for (const tr of u.transactions) {
         if (tr.docChanged && !tr.annotation(syncEdit)) {
           edited = true;
+          editHook?.(id, tr.changes);
           registry.propagate(id, groupId, tr.changes);
         }
       }

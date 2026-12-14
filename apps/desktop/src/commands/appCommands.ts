@@ -1,5 +1,6 @@
-import { adjacentBookmark, EDITOR_COMMANDS, EditorSelection, gotoLine, setBookmarksEffect, toggleBookmarkEffect } from "@saras/editor";
+import { adjacentBookmark, EDITOR_COMMANDS, EditorSelection, gotoChange, gotoLine, revertChange, setBookmarksEffect, toggleBookmarkEffect } from "@saras/editor";
 import { serializeTheme } from "@saras/themes";
+import { ENCODING_LABELS } from "@saras/shared-types";
 import { getCurrentWebview } from "@tauri-apps/api/webview";
 import {
   activateTabAt,
@@ -10,6 +11,7 @@ import {
   closeGroup,
   closeOthers,
   closeSaved,
+  docTitle,
   cycleTab,
   focusAdjacentGroup,
   focusGroupAt,
@@ -19,6 +21,7 @@ import {
   newUntitled,
   openFile,
   reloadDoc,
+  reopenAs,
   reopenClosed,
   saveAll,
   saveDoc,
@@ -29,7 +32,20 @@ import {
 import { ipc, isNativeShell } from "../ipc/client";
 import { registry } from "../state/docRegistry";
 import { parseKeybindings, setUserBindings, useKeybindings } from "../state/keybindings";
-import { clampZoom, showSidebar, toggleSidebar, toggleZen, useLayout } from "../state/layout";
+import { clampZoom, showSidebar, togglePanel, togglePanelMaximized, toggleSidebar, toggleZen, useLayout } from "../state/layout";
+import {
+  clearTerminal,
+  copyTerminalSelection,
+  cycleTerminal,
+  killActiveTerminal,
+  newTerminal,
+  pasteIntoTerminal,
+  runInTerminal,
+  selectAllInTerminal,
+  toggleTerminal,
+  useTerminals,
+} from "../state/terminal";
+import { dirname } from "../lib/paths";
 import {
   cancelSearch,
   clearResults,
@@ -39,7 +55,18 @@ import {
   runSearch,
   stepResult,
 } from "../state/search";
-import { ask, openOverlay, reportError, toast } from "../state/ui";
+import { ask, openOverlay, promptText, reportError, toast } from "../state/ui";
+import {
+  commit as gitCommit,
+  createBranch,
+  openFileChanges,
+  refreshNow as refreshGit,
+  remoteOp,
+  repoPath,
+  stage as gitStage,
+  unstage as gitUnstage,
+  useGit,
+} from "../state/git";
 import {
   closeFolder,
   collapseAll,
@@ -53,17 +80,55 @@ import {
 import { exportSettings, getSetting, importSettings, setSetting } from "../settings/store";
 import { activeTheme } from "../theme";
 import { registerCommands, type Command } from "./registry";
+import { lspCommands } from "../lsp/commands";
+import { formatCommands } from "../format/commands";
+import { toolCommands } from "../tools/commands";
+import { aiCommands } from "../ai/commands";
+import { diagramCommands } from "../diagrams/commands";
 
 const active = () => useDocs.getState().activeId;
+const gitReady = () => useGit.getState().phase === "ready";
+/** Repository-relative path of the active file, if it is in the repository. */
+const activeRepoPath = () => {
+  const p = getDoc(active() ?? "")?.path;
+  return p ? repoPath(p) : null;
+};
 const hasActive = () => active() !== null;
 const hasFolder = () => useWorkspace.getState().root !== null;
 const activeView = () => (hasActive() ? registry.activeView() : null);
+const hasTerminal = () => useTerminals.getState().tabs.length > 0;
 const multipleGroups = () => Object.keys(useDocs.getState().groups).length > 1;
 
 /** A planned feature that is not built yet says so instead of doing
  *  nothing. */
 function notAvailable(feature: string, phase: string) {
   return () => toast("info", `${feature} is not available yet`, `It is planned for ${phase}.`);
+}
+
+async function inspectActiveFile(): Promise<void> {
+  const doc = getDoc(active() ?? "");
+  if (!doc?.path) return;
+  try {
+    const r = await ipc.inspectFile(doc.path);
+    const endings = [r.lf && `${r.lf.toLocaleString()} LF`, r.crlf && `${r.crlf.toLocaleString()} CRLF`, r.cr && `${r.cr.toLocaleString()} CR`].filter(Boolean).join(", ") || "none";
+    await ask({
+      title: `Encoding of ${docTitle(doc)}`,
+      message: `Detected ${ENCODING_LABELS[r.encoding]}${r.bom ? ` with a ${r.bom} byte order mark` : ""}. ${r.validUtf8 ? "Every byte is valid UTF-8." : `Not valid UTF-8 (first invalid byte at offset ${r.firstInvalidUtf8?.toLocaleString()}).`}`,
+      detail: [
+        `Size: ${r.size.toLocaleString()} bytes`,
+        `Line endings: ${endings}`,
+        `Plain ASCII: ${r.nonAscii ? "no" : "yes"}`,
+        `NUL bytes: ${r.nulBytes.toLocaleString()}${r.binary ? " (looks binary)" : ""}`,
+        doc.status === "ready" ? `Open in the editor as ${ENCODING_LABELS[doc.encoding]}${doc.hasBom ? " with BOM" : ""}` : "",
+      ]
+        .filter(Boolean)
+        .join("\n"),
+      buttons: [{ value: "ok", label: "Close", variant: "primary" }],
+      cancelValue: "ok",
+    });
+  } catch (err) {
+    reportError("Could not inspect the file", err);
+  }
 }
 
 /** Commands that run a CodeMirror command on the focused editor. */
@@ -295,8 +360,66 @@ export function registerAppCommands(): () => void {
     { id: "workbench.showOutline", title: "Show Outline", category: "View", run: () => showSidebar("outline") },
     { id: "workbench.toggleZenMode", title: "Toggle Zen Mode", category: "View", run: toggleZen },
     { id: "workbench.exitZenMode", title: "Exit Zen Mode", category: "View", palette: false, run: () => useLayout.setState({ zen: false }), enabled: () => useLayout.getState().zen },
-    { id: "workbench.toggleTerminal", title: "Toggle Terminal", category: "View", run: notAvailable("The integrated terminal", "Phase 3") },
-    { id: "editor.formatDocument", title: "Format Document", category: "Edit", run: notAvailable("Formatting", "Phase 3") },
+    { id: "workbench.toggleTerminal", title: "Toggle Terminal", category: "View", run: () => void toggleTerminal() },
+    { id: "workbench.togglePanel", title: "Toggle Panel", category: "View", run: togglePanel },
+    { id: "workbench.toggleMaximizedPanel", title: "Toggle Maximized Panel", category: "View", run: togglePanelMaximized },
+    { id: "workbench.newTerminal", title: "Terminal: New Terminal", category: "Terminal", run: () => void newTerminal() },
+    {
+      id: "terminal.newWithShell",
+      title: "Terminal: New Terminal with Shell…",
+      category: "Terminal",
+      run: () => openOverlay("shells"),
+    },
+    {
+      id: "terminal.newInFileFolder",
+      title: "Terminal: New Terminal in Folder of Active File",
+      category: "Terminal",
+      enabled: () => !!(active() && getDoc(active()!)?.path),
+      run: () => void newTerminal({ cwd: dirname(getDoc(active()!)!.path!) }),
+    },
+    { id: "terminal.split", title: "Terminal: Split Terminal", category: "Terminal", run: () => void newTerminal({ split: true }) },
+    { id: "terminal.kill", title: "Terminal: Kill the Active Terminal", category: "Terminal", run: killActiveTerminal, enabled: hasTerminal },
+    { id: "terminal.clear", title: "Terminal: Clear", category: "Terminal", run: clearTerminal, enabled: hasTerminal },
+    { id: "terminal.copy", title: "Terminal: Copy Selection", category: "Terminal", run: () => void copyTerminalSelection(), enabled: hasTerminal },
+    { id: "terminal.paste", title: "Terminal: Paste", category: "Terminal", run: () => void pasteIntoTerminal(), enabled: hasTerminal },
+    { id: "terminal.selectAll", title: "Terminal: Select All", category: "Terminal", run: selectAllInTerminal, enabled: hasTerminal },
+    { id: "terminal.focusNext", title: "Terminal: Focus Next Terminal", category: "Terminal", run: () => cycleTerminal(1), enabled: hasTerminal },
+    { id: "terminal.focusPrevious", title: "Terminal: Focus Previous Terminal", category: "Terminal", run: () => cycleTerminal(-1), enabled: hasTerminal },
+    {
+      id: "terminal.runSelectedText",
+      title: "Terminal: Run Selected Text in Active Terminal",
+      category: "Terminal",
+      enabled: () => !!activeView(),
+      run: () => {
+        const v = activeView();
+        if (!v) return;
+        const sel = v.state.selection.main;
+        const text = sel.empty ? v.state.doc.lineAt(sel.head).text : v.state.sliceDoc(sel.from, sel.to);
+        if (text.trim()) void runInTerminal(text);
+      },
+    },
+    {
+      id: "file.reopenInHex",
+      title: "Reopen in Hex Viewer",
+      category: "File",
+      enabled: () => !!(active() && getDoc(active()!)?.path && getDoc(active()!)?.viewer !== "hex"),
+      run: () => void reopenAs(active()!, "hex"),
+    },
+    {
+      id: "file.reopenAsText",
+      title: "Reopen in Text Editor",
+      category: "File",
+      enabled: () => getDoc(active() ?? "")?.viewer === "hex",
+      run: () => void reopenAs(active()!, null),
+    },
+    {
+      id: "file.inspectEncoding",
+      title: "Inspect File Encoding and Line Endings",
+      category: "File",
+      enabled: () => !!(active() && getDoc(active()!)?.path),
+      run: () => void inspectActiveFile(),
+    },
+    { id: "workbench.focusEditor", title: "Focus Active Editor", category: "View", run: () => activeView()?.focus(), enabled: () => !!activeView() },
 
     // Files
     { id: "file.new", title: "New Untitled File", category: "File", run: () => void newUntitled() },
@@ -442,7 +565,91 @@ export function registerAppCommands(): () => void {
     },
     ...groupCommands(),
     ...navigationCommands(),
+    ...gitCommands(),
+    ...lspCommands(),
+    ...formatCommands(),
+    ...toolCommands(),
+    ...aiCommands(),
+    ...diagramCommands(),
   ];
   const defined = new Set(commands.map((c) => c.id));
   return registerCommands([...commands, ...editorCommands(defined)]);
+}
+
+function gitCommands(): Command[] {
+  const editorView = () => activeView();
+  return [
+    { id: "workbench.showScm", title: "Show Source Control", category: "View", run: () => showSidebar("scm") },
+    { id: "git.refresh", title: "Git: Refresh", category: "Git", enabled: gitReady, run: () => void refreshGit() },
+    {
+      id: "git.commit",
+      title: "Git: Commit",
+      category: "Git",
+      enabled: gitReady,
+      run: () => {
+        if (!useGit.getState().message.trim() && !useGit.getState().amend) {
+          showSidebar("scm");
+          requestAnimationFrame(() => document.querySelector<HTMLTextAreaElement>(".scm__message")?.focus());
+          return;
+        }
+        void gitCommit();
+      },
+    },
+    { id: "git.stageAll", title: "Git: Stage All Changes", category: "Git", enabled: gitReady, run: () => void gitStage([]) },
+    { id: "git.unstageAll", title: "Git: Unstage All Changes", category: "Git", enabled: gitReady, run: () => void gitUnstage([]) },
+    { id: "git.stageFile", title: "Git: Stage Active File", category: "Git", enabled: () => gitReady() && !!activeRepoPath(), run: () => void gitStage([activeRepoPath()!]) },
+    { id: "git.unstageFile", title: "Git: Unstage Active File", category: "Git", enabled: () => gitReady() && !!activeRepoPath(), run: () => void gitUnstage([activeRepoPath()!]) },
+    {
+      id: "git.openChanges",
+      title: "Git: Open Changes of Active File",
+      category: "Git",
+      enabled: () => gitReady() && !!activeRepoPath(),
+      run: () => {
+        if (!openFileChanges(getDoc(active()!)!.path!)) toast("info", "The file has no changes");
+      },
+    },
+    { id: "git.fetch", title: "Git: Fetch", category: "Git", enabled: gitReady, run: () => void remoteOp("fetch") },
+    { id: "git.pull", title: "Git: Pull", category: "Git", enabled: gitReady, run: () => void remoteOp("pull") },
+    { id: "git.push", title: "Git: Push", category: "Git", enabled: gitReady, run: () => void remoteOp("push") },
+    { id: "git.checkout", title: "Git: Switch Branch…", category: "Git", enabled: gitReady, run: () => openOverlay("branches") },
+    {
+      id: "git.createBranch",
+      title: "Git: Create Branch…",
+      category: "Git",
+      enabled: gitReady,
+      run: async () => {
+        const name = await promptText({
+          title: "Create branch",
+          message: "The new branch starts at the current commit and is checked out.",
+          placeholder: "Branch name",
+          okLabel: "Create",
+          validate: branchNameProblem,
+        });
+        if (name) await createBranch(name.trim());
+      },
+    },
+    { id: "git.nextChange", title: "Go to Next Change", category: "Git", enabled: () => !!editorView(), run: () => void (editorView() && gotoChange(editorView()!, 1)) },
+    { id: "git.previousChange", title: "Go to Previous Change", category: "Git", enabled: () => !!editorView(), run: () => void (editorView() && gotoChange(editorView()!, -1)) },
+    {
+      id: "git.revertChange",
+      title: "Git: Revert Change at Cursor",
+      category: "Git",
+      enabled: () => !!editorView(),
+      run: () => {
+        if (editorView() && !revertChange(editorView()!)) toast("info", "There is no change at the cursor");
+      },
+    },
+  ];
+}
+
+/** Why a branch name would be refused, roughly as git check-ref-format does. */
+export function branchNameProblem(raw: string): string | null {
+  const n = raw.trim();
+  if (!n) return "Enter a name";
+  if (n.startsWith("-")) return "A branch name cannot start with -";
+  if (/[\s~^:?*\[\\\x00-\x1f\x7f]/.test(n)) return "Spaces and ~ ^ : ? * [ \\ are not allowed";
+  if (n.includes("..") || n.includes("@{") || n.includes("//")) return "\"..\", \"@{\" and \"//\" are not allowed";
+  if (n.endsWith(".") || n.endsWith("/") || n.endsWith(".lock") || n.startsWith("/") || n === "@") return "That name is not allowed";
+  if (n.split("/").some((part) => part.startsWith("."))) return "Parts of the name cannot start with a dot";
+  return null;
 }

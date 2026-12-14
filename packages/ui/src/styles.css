@@ -577,7 +577,7 @@ body.is-resizing-y * {
 
 .ui-toasts {
   position: fixed;
-  right: var(--space-6);
+  right: calc(var(--space-6) + var(--toast-offset, 0px));
   bottom: 36px;
   z-index: var(--z-toast);
   display: flex;

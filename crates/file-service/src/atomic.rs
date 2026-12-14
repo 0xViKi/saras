@@ -16,6 +16,48 @@ use std::io::Write;
 use std::path::Path;
 
 pub fn write_atomic(path: &Path, bytes: &[u8]) -> CoreResult<FileStamp> {
+    match write_atomic_with(path, |f| {
+        f.write_all(bytes).map_err(|e| CoreError::io(path, e))
+    }) {
+        Err(Fallback::InPlace(target)) => {
+            tracing::warn!(path = %target.display(), "directory not writable; rewriting in place");
+            write_in_place(&target, bytes)
+        }
+        Err(Fallback::Failed(e)) => Err(e),
+        Ok(stamp) => Ok(stamp),
+    }
+}
+
+/// Like [`write_atomic`], but the content is produced by `write`, which
+/// streams it into the temporary file (used for files too large to hold in
+/// memory). There is no in-place fallback: a streaming writer may be reading
+/// the destination itself.
+pub fn write_atomic_streaming(
+    path: &Path,
+    write: impl FnOnce(&mut fs::File) -> CoreResult<()>,
+) -> CoreResult<FileStamp> {
+    write_atomic_with(path, write).map_err(|f| match f {
+        Fallback::InPlace(target) => CoreError::PermissionDenied(target),
+        Fallback::Failed(e) => e,
+    })
+}
+
+enum Fallback {
+    /// The directory refused a temporary file, but the file itself exists.
+    InPlace(std::path::PathBuf),
+    Failed(CoreError),
+}
+
+impl From<CoreError> for Fallback {
+    fn from(e: CoreError) -> Self {
+        Fallback::Failed(e)
+    }
+}
+
+fn write_atomic_with(
+    path: &Path,
+    write: impl FnOnce(&mut fs::File) -> CoreResult<()>,
+) -> Result<FileStamp, Fallback> {
     let target = match fs::canonicalize(path) {
         Ok(real) => dunce::simplified(&real).to_path_buf(),
         Err(_) => path.to_path_buf(),
@@ -26,13 +68,12 @@ pub fn write_atomic(path: &Path, bytes: &[u8]) -> CoreResult<FileStamp> {
     let existing = fs::metadata(&target).ok();
     if let Some(meta) = &existing {
         if meta.is_dir() {
-            return Err(CoreError::InvalidPath(format!(
-                "{} is a directory",
-                target.display()
-            )));
+            return Err(
+                CoreError::InvalidPath(format!("{} is a directory", target.display())).into(),
+            );
         }
         if meta.permissions().readonly() {
-            return Err(CoreError::PermissionDenied(target));
+            return Err(CoreError::PermissionDenied(target).into());
         }
     }
 
@@ -43,14 +84,12 @@ pub fn write_atomic(path: &Path, bytes: &[u8]) -> CoreResult<FileStamp> {
     {
         Ok(tmp) => tmp,
         Err(e) if e.kind() == std::io::ErrorKind::PermissionDenied && existing.is_some() => {
-            tracing::warn!(path = %target.display(), "directory not writable; rewriting in place");
-            return write_in_place(&target, bytes);
+            return Err(Fallback::InPlace(target));
         }
-        Err(e) => return Err(CoreError::io(dir, e)),
+        Err(e) => return Err(CoreError::io(dir, e).into()),
     };
     let tmp_path = tmp.path().to_path_buf();
-    tmp.write_all(bytes)
-        .map_err(|e| CoreError::io(&tmp_path, e))?;
+    write(tmp.as_file_mut())?;
     tmp.as_file()
         .sync_all()
         .map_err(|e| CoreError::io(&tmp_path, e))?;
@@ -61,7 +100,7 @@ pub fn write_atomic(path: &Path, bytes: &[u8]) -> CoreResult<FileStamp> {
     tmp.persist(&target)
         .map_err(|e| CoreError::io(&target, e.error))?;
     sync_dir(dir);
-    crate::stamp(&target)
+    Ok(crate::stamp(&target)?)
 }
 
 fn write_in_place(path: &Path, bytes: &[u8]) -> CoreResult<FileStamp> {

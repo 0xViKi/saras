@@ -1,6 +1,7 @@
 export { DEFAULT_EDITOR_OPTIONS, parseRulers, type EditorOptions } from "./options";
 export { createEditorState, reconfigure, setKeyProfile, setLanguage, type CreateStateArgs } from "./setup";
 export { hasSnippets, snippetsFor } from "./snippets";
+export { snippet, snippetCompletion, type Completion, type CompletionSource } from "@codemirror/autocomplete";
 export {
   LANGUAGES,
   PLAIN_TEXT_ID,
@@ -14,12 +15,13 @@ export { sarasEditorTheme, sarasHighlightStyle } from "./theme";
 export { EditorView, type ViewUpdate } from "@codemirror/view";
 export {
   Annotation,
+  Compartment,
   EditorState,
   EditorSelection,
   StateEffect,
   Text,
   Transaction,
-  type ChangeSet,
+  ChangeSet,
   type ChangeSpec,
   type Extension,
   type TransactionSpec,
@@ -56,3 +58,16 @@ export {
   killRingContents,
   markField,
 } from "./emacs";
+export {
+  changeAtCursor,
+  changeMarkers,
+  diffLines,
+  gotoChange,
+  lineChanges,
+  revertChange,
+  setChangeBase,
+  type LineChange,
+  type LineChangeKind,
+} from "./changes";
+export { createDiffView, createReviewView, type DiffLayout, type DiffViewArgs, type DiffViewHandle, type ReviewViewArgs, type ReviewViewHandle } from "./diffView";
+export * from "./lsp";

@@ -4,6 +4,7 @@
 
 mod commands;
 mod error;
+mod navigation;
 mod state;
 
 use state::AppState;
@@ -14,7 +15,9 @@ pub use error::CommandError;
 pub fn run() {
     init_logging();
     tauri::Builder::default()
+        .plugin(navigation::guard())
         .plugin(tauri_plugin_dialog::init())
+        .plugin(tauri_plugin_clipboard_manager::init())
         .setup(|app| {
             let data_dir = app.path().app_data_dir()?;
             let state = AppState::open(&data_dir.join("saras.db"))?;
@@ -59,9 +62,68 @@ pub fn run() {
             commands::store::remove_recent,
             commands::store::put_recovery,
             commands::store::delete_recovery,
+            commands::terminal::list_shells,
+            commands::terminal::terminal_spawn,
+            commands::terminal::terminal_write,
+            commands::terminal::terminal_resize,
+            commands::terminal::terminal_kill,
+            commands::large::large_open,
+            commands::large::large_read,
+            commands::large::large_replace,
+            commands::large::large_save,
+            commands::large::large_search,
+            commands::large::large_cancel,
+            commands::large::large_close,
+            commands::large::read_bytes,
+            commands::large::inspect_file,
+            commands::git::git_locate,
+            commands::git::git_open,
+            commands::git::git_trust,
+            commands::git::git_close,
+            commands::git::git_status,
+            commands::git::git_file,
+            commands::git::git_stage,
+            commands::git::git_unstage,
+            commands::git::git_discard,
+            commands::git::git_commit,
+            commands::git::git_head_message,
+            commands::git::git_log,
+            commands::git::git_commit_files,
+            commands::git::git_branches,
+            commands::git::git_remotes,
+            commands::git::git_checkout,
+            commands::git::git_create_branch,
+            commands::git::git_remote,
+            commands::git::git_cancel,
+            commands::git::git_index_ids,
+            commands::lsp::lsp_resolve,
+            commands::lsp::lsp_start,
+            commands::lsp::lsp_send,
+            commands::lsp::lsp_stop,
+            commands::lsp::lsp_log,
+            commands::tools::tools_hash_text,
+            commands::tools::tools_hash_file,
+            commands::tools::tools_cancel,
+            commands::ai::ai_keychain_status,
+            commands::ai::ai_key_status,
+            commands::ai::ai_set_key,
+            commands::ai::ai_delete_key,
+            commands::ai::ai_chat,
+            commands::ai::ai_cancel,
+            commands::ai::ai_list_models,
+            commands::export::export_dialog,
+            commands::export::write_binary_file,
+            commands::export::export_pdf,
         ])
-        .run(tauri::generate_context!())
-        .expect("error while running Saras");
+        .build(tauri::generate_context!())
+        .expect("error while building Saras")
+        .run(|app, event| {
+            if let tauri::RunEvent::Exit = event {
+                // Shells must not outlive the window that started them.
+                app.state::<AppState>().terminals.kill_all();
+                app.state::<AppState>().lsp.kill_all();
+            }
+        });
 }
 
 fn init_logging() {

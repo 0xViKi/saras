@@ -8,9 +8,17 @@ import { Welcome } from "../welcome/Welcome";
 import { Breadcrumbs } from "./Breadcrumbs";
 import { DocBanners } from "./DocBanners";
 import { DocError } from "./DocError";
+import { ToolView } from "../tools/ToolView";
+import { lazy, Suspense } from "react";
+import { isWhiteboardLanguage, useDiagramMode } from "../../state/diagramMode";
+import { DiffView } from "../viewers/DiffView";
+import { HexView } from "../viewers/HexView";
+import { LargeFileView } from "../viewers/LargeFileView";
 import { EditorHost } from "./EditorHost";
 import { TabBar } from "./TabBar";
 import { useTabDrag, useTabDragController } from "./tabDrag";
+
+const ExcalidrawView = lazy(() => import("../diagrams/ExcalidrawView").then((m) => ({ default: m.ExcalidrawView })));
 
 export function EditorArea() {
   useTabDragController();
@@ -104,6 +112,8 @@ function EditorGroupView({ groupId }: { groupId: string }) {
     s.drag?.target?.kind === "body" && s.drag.target.groupId === groupId ? s.drag.target.zone : null,
   );
   const ready = doc?.status === "ready" && registry.has(doc.id);
+  const asText = useDiagramMode((s) => (doc ? !!s.text[doc.id] : false));
+  const whiteboard = ready && !!doc && isWhiteboardLanguage(doc.languageId) && !asText;
 
   return (
     <section
@@ -123,13 +133,22 @@ function EditorGroupView({ groupId }: { groupId: string }) {
         {doc && breadcrumbs && <Breadcrumbs doc={doc} focused={isActive} />}
         {doc && ready && <DocBanners doc={doc} />}
         <div className="editor-group__body" data-group-body="" data-group-id={groupId}>
-          <EditorHost groupId={groupId} docId={ready ? doc.id : null} visible={ready} />
+          <EditorHost groupId={groupId} docId={ready && !whiteboard ? doc.id : null} visible={ready && !whiteboard} />
+          {whiteboard && (
+            <Suspense fallback={<div className="editor-area__loading"><Loader2 size={18} className="spin" /> Loading the whiteboard…</div>}>
+              <ExcalidrawView key={`${groupId}:${doc.id}`} doc={doc} />
+            </Suspense>
+          )}
           {doc?.status === "loading" && (
             <div className="editor-area__loading">
               <Loader2 size={18} className="spin" /> Opening…
             </div>
           )}
           {doc?.status === "error" && <DocError doc={doc} />}
+          {doc?.status === "viewer" && doc.viewer === "large" && <LargeFileView key={doc.id} doc={doc} />}
+          {doc?.status === "viewer" && doc.viewer === "hex" && <HexView key={doc.id} doc={doc} />}
+          {doc?.status === "viewer" && doc.viewer === "diff" && doc.diff && <DiffView key={doc.id} doc={doc} />}
+          {doc?.status === "viewer" && doc.viewer === "tool" && doc.tool && <ToolView key={doc.id} doc={doc} />}
           {!doc && <div className="editor-group__empty">No editor open in this group</div>}
           {dropZone && <div className={`editor-group__drop editor-group__drop--${dropZone}`} />}
         </div>

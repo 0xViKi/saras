@@ -1,0 +1,18 @@
+[package]
+name = "saras-git"
+description = "Git integration through the git command-line tool"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+saras-core.workspace = true
+serde.workspace = true
+ts-rs.workspace = true
+tracing.workspace = true
+
+[dev-dependencies]
+tempfile.workspace = true
+
+[lints]
+workspace = true

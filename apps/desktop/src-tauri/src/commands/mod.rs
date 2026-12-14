@@ -2,9 +2,16 @@
 //! resolves paths through the access registry, and runs filesystem or
 //! database work on the blocking thread pool so the main thread stays free.
 
+pub mod ai;
+pub mod export;
 pub mod files;
+pub mod git;
+pub mod large;
+pub mod lsp;
 pub mod search;
 pub mod store;
+pub mod terminal;
+pub mod tools;
 pub mod workspace;
 
 use crate::error::CmdResult;

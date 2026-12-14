@@ -15,12 +15,18 @@ import { applyLanguage, createBuffer, refreshBufferOptions, resetBuffer } from "
 import { adjacentGroup, groupIds, removeGroup, splitGroup, type SplitSide } from "./layoutTree";
 import { dropDocTimers, persistRecovery, recomputeDirty } from "./changes";
 import { saveDoc } from "./save";
-import { derive, docTitle, findDocByPath, getDoc, groupsOf, updateDoc, useDocs, type DocMeta, type EditorGroup } from "./store";
+import { viewerHooks } from "./viewers";
+import { derive, docTitle, findDocByPath, getDoc, groupsOf, updateDoc, useDocs, type DiffSide, type DiffSpec, type DocMeta, type ToolId, type EditorGroup, type ViewerKind } from "./store";
 
 const MAX_CLOSED = 30;
 
 export function languageForPath(path: string): string {
   return detectLanguage(basename(path))?.name ?? PLAIN_TEXT_ID;
+}
+
+/** Largest file the text editor opens, in bytes. */
+function editorLimit(): number {
+  return getSetting("files.editorSizeLimit") * 1024 * 1024;
 }
 
 function defaultLineEnding(): LineEnding {
@@ -51,6 +57,9 @@ function baseMeta(id: string, path: string | null): DocMeta {
     error: null,
     conflict: null,
     saving: false,
+    viewer: null,
+    diff: null,
+    tool: null,
   };
 }
 
@@ -107,6 +116,54 @@ export interface OpenOptions {
   restore?: { id: string; selection?: { anchor: number; head: number }; scrollTop?: number; pinned?: boolean; languageId?: string };
   /** Unsaved text recovered after a crash, applied over the disk content. */
   recovered?: string;
+  /** Open in a viewer instead of the text editor. */
+  viewer?: ViewerKind;
+}
+
+function diffKey(spec: DiffSpec): string {
+  const side = (d: DiffSide) => (d.kind === "git" ? `git:${d.root}:${d.rev ?? ":"}:${d.path}` : d.kind === "file" ? `file:${d.path}` : d.kind === "disk" ? `disk:${d.path}` : "empty");
+  return `${side(spec.left)}|${side(spec.right)}`;
+}
+
+/** Open a comparison in a tab, or focus it if it is already open. */
+export function openDiff(spec: DiffSpec, opts: { groupId?: string } = {}): string {
+  const groupId = targetGroup(opts.groupId);
+  const key = diffKey(spec);
+  const existing = Object.values(useDocs.getState().docs).find((d) => d.diff && diffKey(d.diff) === key);
+  if (existing) {
+    addTab(groupId, existing.id, true);
+    activateDoc(existing.id, groupId);
+    return existing.id;
+  }
+  const id = newId();
+  const meta = baseMeta(id, null);
+  meta.status = "viewer";
+  meta.viewer = "diff";
+  meta.diff = spec;
+  meta.languageId = spec.languageId;
+  insertDoc(meta, true, groupId);
+  activateDoc(id, groupId);
+  return id;
+}
+
+/** Open a developer tool tab, or focus the one already open. */
+export function openTool(id: ToolId, opts: { source?: string | null; title?: string | null; groupId?: string } = {}): string {
+  const source = opts.source ?? null;
+  const existing = Object.values(useDocs.getState().docs).find((d) => d.tool?.id === id && d.tool.source === source);
+  const groupId = targetGroup(opts.groupId);
+  if (existing) {
+    addTab(groupId, existing.id, true);
+    activateDoc(existing.id, groupId);
+    return existing.id;
+  }
+  const docId = newId();
+  const meta = baseMeta(docId, null);
+  meta.status = "viewer";
+  meta.viewer = "tool";
+  meta.tool = { id, source, title: opts.title ?? null };
+  insertDoc(meta, true, groupId);
+  activateDoc(docId, groupId);
+  return docId;
 }
 
 /** Open a file in a tab, or focus it if it is already open. */
@@ -124,11 +181,16 @@ export async function openFile(path: string, opts: OpenOptions = {}): Promise<st
   const meta = baseMeta(id, path);
   if (opts.restore?.languageId) meta.languageId = opts.restore.languageId;
   meta.pinned = opts.restore?.pinned ?? false;
+  if (opts.viewer) {
+    meta.status = "viewer";
+    meta.viewer = opts.viewer;
+  }
   insertDoc(meta, activate, groupId);
   if (activate) activateDoc(id, groupId);
+  if (opts.viewer) return id;
 
   try {
-    const file = await ipc.readTextFile(path);
+    const file = await ipc.readTextFile(path, undefined, editorLimit());
     if (!getDoc(id)) return null; // closed while loading
     const ready = metaFromFile(getDoc(id)!, file);
     // Create the buffer before publishing "ready", so renderers never see a
@@ -153,8 +215,42 @@ export async function openFile(path: string, opts: OpenOptions = {}): Promise<st
       updateDoc(id, { dirty: true });
       return id;
     }
+    // Files the text editor cannot hold open in a viewer instead.
+    if (e.kind === "tooLarge" && getSetting("files.largeFileMode")) {
+      updateDoc(id, { status: "viewer", viewer: "large" });
+      return id;
+    }
+    if (e.kind === "binary") {
+      updateDoc(id, { status: "viewer", viewer: "hex" });
+      return id;
+    }
     updateDoc(id, { status: "error", error: { kind: e.kind, message: e.message } });
     return id;
+  }
+}
+
+/** Reopen an open file in a viewer (or back in the text editor). Refuses
+ *  if the document has unsaved changes. */
+export async function reopenAs(id: string, viewer: ViewerKind | null): Promise<void> {
+  const doc = getDoc(id);
+  if (!doc?.path) return;
+  if (doc.dirty) {
+    toast("warning", "Save or revert the changes first", `${docTitle(doc)} has unsaved changes.`);
+    return;
+  }
+  const path = doc.path;
+  const groupId = groupsOf(id)[0];
+  const index = groupId ? (useDocs.getState().groups[groupId]?.tabs.indexOf(id) ?? -1) : -1;
+  removeDoc(id);
+  const newIdValue = await openFile(path, { groupId, viewer: viewer ?? undefined });
+  if (newIdValue && groupId && index >= 0) {
+    useDocs.setState((s) => {
+      const g = s.groups[groupId];
+      if (!g) return s;
+      const tabs = g.tabs.filter((t) => t !== newIdValue);
+      tabs.splice(Math.min(index, tabs.length), 0, newIdValue);
+      return { groups: { ...s.groups, [groupId]: { ...g, tabs } } };
+    });
   }
 }
 
@@ -356,6 +452,7 @@ function removeTab(groupId: string, id: string): void {
 /** Remove a document and all its tabs without prompting. */
 function removeDoc(id: string): void {
   const doc = getDoc(id);
+  if (doc?.status === "viewer") viewerHooks.close?.(id);
   dropDocTimers(id);
   for (const g of groupsOf(id)) removeTab(g, id);
   registry.remove(id);
@@ -480,7 +577,7 @@ export async function reloadDoc(id: string, opts: { quiet?: boolean; encoding?: 
   const doc = getDoc(id);
   if (!doc?.path) return;
   try {
-    const file = await ipc.readTextFile(doc.path, opts.encoding);
+    const file = await ipc.readTextFile(doc.path, opts.encoding, editorLimit());
     const current = getDoc(id);
     if (!current) return;
     const next = { ...metaFromFile(current, file), dirty: false };

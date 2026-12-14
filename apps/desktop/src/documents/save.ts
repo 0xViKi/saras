@@ -3,6 +3,7 @@
  * the document's last known disk stamp, so a file changed by another
  * program is never overwritten without the user's explicit choice.
  */
+import { viewerHooks } from "./viewers";
 import type { ChangeSpec, Text } from "@saras/editor";
 import type { FileStamp, WriteRequest } from "@saras/shared-types";
 import { ipc } from "../ipc/client";
@@ -21,6 +22,10 @@ export interface SaveOptions {
   /** Auto save: no dialogs; failures are reported but not prompted. */
   quiet?: boolean;
 }
+
+/** Set by the formatting service (kept out of this module to avoid a
+ *  dependency cycle). Runs before a non-quiet save. */
+export const saveHooks: { beforeSave?: (id: string, opts: SaveOptions) => Promise<void> } = {};
 
 /** Changes applied on save according to settings (undoable). */
 function saveTransforms(id: string): void {
@@ -43,6 +48,7 @@ function saveTransforms(id: string): void {
 /** Save one document. Resolves to true if it was written. */
 export async function saveDoc(id: string, opts: SaveOptions = {}): Promise<boolean> {
   const doc = getDoc(id);
+  if (doc?.status === "viewer" && doc.viewer === "large" && !doc.saving) return (await viewerHooks.save?.(id, opts)) ?? false;
   if (!doc || doc.status !== "ready" || doc.saving) return false;
 
   let path = doc.path;
@@ -61,6 +67,14 @@ export async function saveDoc(id: string, opts: SaveOptions = {}): Promise<boole
     }
   }
 
+  if (saveHooks.beforeSave) {
+    try {
+      await saveHooks.beforeSave(id, opts);
+    } catch (err) {
+      console.warn("[save] format on save failed", err);
+    }
+    if (getDoc(id)?.saving) return false;
+  }
   saveTransforms(id);
   const state = registry.state(id);
   if (!state) return false;

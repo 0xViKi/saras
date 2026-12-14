@@ -3,7 +3,55 @@ import type { FileStamp, LineEnding, TextEncoding } from "@saras/shared-types";
 import { basename } from "../lib/paths";
 import { groupIds, leaf, type LayoutNode } from "./layoutTree";
 
-export type DocStatus = "loading" | "ready" | "error";
+/** "viewer": shown by a native-backed viewer (large-file mode, hex) with
+ *  no text buffer. */
+export type DocStatus = "loading" | "ready" | "error" | "viewer";
+
+export type ViewerKind = "large" | "hex" | "diff" | "tool";
+
+/** Developer tools shown as editor tabs. */
+export type ToolId = "codec" | "hash" | "json" | "regex" | "color" | "uuid" | "timestamp" | "snippets" | "markdown" | "mermaid";
+
+export const TOOL_TITLES: Record<ToolId, string> = {
+  codec: "Encode / Decode",
+  hash: "Hash",
+  json: "JSON Viewer",
+  regex: "Regex Tester",
+  color: "Colour",
+  uuid: "UUID Generator",
+  timestamp: "Timestamp Converter",
+  snippets: "Snippets",
+  markdown: "Markdown Preview",
+  mermaid: "Diagram Preview",
+};
+
+export interface ToolRef {
+  id: ToolId;
+  /** Document the tool works on (Markdown and diagram previews). */
+  source: string | null;
+  /** Title override (e.g. "Preview README.md"). */
+  title: string | null;
+}
+
+/** One side of a comparison. */
+export type DiffSide =
+  /** A file in a Git repository: at a commit ("HEAD" or an id) or, with
+   *  `rev` null, in the index. `path` is repository-relative. */
+  | { kind: "git"; root: string; rev: string | null; path: string; label: string }
+  /** A file on disk, or its open (possibly unsaved) buffer. */
+  | { kind: "file"; path: string; label: string }
+  /** A file as saved on disk, ignoring unsaved edits. */
+  | { kind: "disk"; path: string; label: string }
+  /** Nothing (an added or deleted file). */
+  | { kind: "empty"; label: string };
+
+export interface DiffSpec {
+  title: string;
+  left: DiffSide;
+  right: DiffSide;
+  /** Language for highlighting, from the file name. */
+  languageId: string;
+}
 
 /** Metadata for one open document. The text itself lives in the buffer
  *  registry (see `state/docRegistry.ts`), not here. */
@@ -34,6 +82,12 @@ export interface DocMeta {
   /** The file changed or vanished on disk while open with edits. */
   conflict: "modified" | "deleted" | null;
   saving: boolean;
+  /** Which viewer shows a document whose status is "viewer". */
+  viewer: ViewerKind | null;
+  /** What a "diff" viewer compares. */
+  diff: DiffSpec | null;
+  /** The tool a "tool" viewer shows. */
+  tool: ToolRef | null;
 }
 
 export interface ClosedDoc {
@@ -107,7 +161,9 @@ export function updateDoc(id: string, patch: Partial<DocMeta>): void {
   });
 }
 
-export function docTitle(doc: Pick<DocMeta, "path" | "untitledIndex">): string {
+export function docTitle(doc: Pick<DocMeta, "path" | "untitledIndex"> & { diff?: DiffSpec | null; tool?: ToolRef | null }): string {
+  if (doc.diff) return doc.diff.title;
+  if (doc.tool) return doc.tool.title ?? TOOL_TITLES[doc.tool.id];
   return doc.path ? basename(doc.path) : `Untitled-${doc.untitledIndex ?? 1}`;
 }
 

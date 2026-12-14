@@ -20,6 +20,11 @@ pub enum ErrorKind {
     Unencodable,
     Io,
     Database,
+    /// A required external tool (Git, a language server, a formatter) is
+    /// not installed or could not be started.
+    Unavailable,
+    /// An external tool ran and reported failure; the message is its output.
+    Tool,
     Internal,
 }
 
@@ -57,6 +62,10 @@ pub enum CoreError {
     },
     #[error("database error: {0}")]
     Database(String),
+    #[error("{0}")]
+    Unavailable(String),
+    #[error("{0}")]
+    Tool(String),
     #[error("internal error: {0}")]
     Internal(String),
 }
@@ -87,6 +96,8 @@ impl CoreError {
             Self::Unencodable { .. } => ErrorKind::Unencodable,
             Self::Io { .. } => ErrorKind::Io,
             Self::Database(_) => ErrorKind::Database,
+            Self::Unavailable(_) => ErrorKind::Unavailable,
+            Self::Tool(_) => ErrorKind::Tool,
             Self::Internal(_) => ErrorKind::Internal,
         }
     }

@@ -12,7 +12,13 @@ export type Overlay =
   | "encoding"
   | "recentFolders"
   | "symbols"
-  | "bookmarks";
+  | "bookmarks"
+  | "shells"
+  | "branches"
+  | "workspaceSymbols"
+  | "snippets"
+  | "aiFiles"
+  | "diagramTemplates";
 
 export interface DialogButton<V extends string> {
   value: V;
@@ -28,7 +34,9 @@ export interface DialogRequest {
   buttons: DialogButton<string>[];
   /** Value returned when the dialog is dismissed with Escape. */
   cancelValue: string;
-  resolve: (value: string) => void;
+  /** A text box; its value goes to `resolve` with the button pressed. */
+  input?: { value: string; placeholder?: string; validate?: (v: string) => string | null };
+  resolve: (value: string, text?: string) => void;
 }
 
 interface UiState {
@@ -86,6 +94,37 @@ export function ask<V extends string>(opts: {
       resolve: (v) => {
         useUi.setState((s) => ({ dialogs: s.dialogs.filter((d) => d.id !== id) }));
         resolve(v as V);
+      },
+    };
+    useUi.setState((s) => ({ dialogs: [...s.dialogs, req] }));
+  });
+}
+
+/** Ask for a line of text. Resolves with the text, or null if cancelled. */
+export function promptText(opts: {
+  title: string;
+  message: string;
+  value?: string;
+  placeholder?: string;
+  okLabel?: string;
+  /** Returns an error message for text that cannot be accepted. */
+  validate?: (v: string) => string | null;
+}): Promise<string | null> {
+  return new Promise((resolve) => {
+    const id = ++dialogId;
+    const req: DialogRequest = {
+      id,
+      title: opts.title,
+      message: opts.message,
+      buttons: [
+        { value: "ok", label: opts.okLabel ?? "OK", variant: "primary" },
+        { value: "cancel", label: "Cancel", variant: "ghost" },
+      ],
+      cancelValue: "cancel",
+      input: { value: opts.value ?? "", placeholder: opts.placeholder, validate: opts.validate },
+      resolve: (v, text) => {
+        useUi.setState((s) => ({ dialogs: s.dialogs.filter((d) => d.id !== id) }));
+        resolve(v === "ok" ? (text ?? "") : null);
       },
     };
     useUi.setState((s) => ({ dialogs: [...s.dialogs, req] }));

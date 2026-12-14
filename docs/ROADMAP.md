@@ -7,10 +7,94 @@
 | 0 | Architecture, monorepo, toolchain, docs, ADRs | **Done** |
 | 1 | Desktop shell, layout, themes, explorer, open/edit/save, tabs, session restore, hot exit, settings | **Done** (Linux tested) |
 | 2 | Editor: CodeMirror setup, languages, editor options, completion and snippets, navigation, find and workspace search/replace, editor groups and vertical tabs, VS Code / Vim / Emacs keymaps, keybinding editor, workspace settings | **Done** (Linux tested) |
-| 3 | Performance and developer tools: large-file mode and hex view, integrated terminal, language servers (LSP), Git, formatting, problems and output panels | Planned |
-| 4 | Diagrams (Excalidraw, Mermaid) and the AI assistant (pluggable providers, keys in the OS keychain) | Planned |
+| 3 | Performance and developer tools: large-file mode, hex view and encoding inspector, integrated terminal, Git, language servers (LSP) and Problems panel, formatting and minification, developer utilities, Markdown preview, file comparison | **Done** (Linux tested) |
+| 4 | AI assistant (OpenAI, Anthropic, Gemini, Ollama, OpenAI-compatible; keys in the OS credential store; context sharing; reviewed, revertible changes), Mermaid previews and export, Excalidraw whiteboards, diagram templates, Mermaid to whiteboard, diagrams in Markdown | **Done** (Linux tested) |
 | 5 | Web app (Axum + PostgreSQL) and real-time collaboration | Planned |
 | 6 | Hardening: plugin permissions, packaging, auto-update, accessibility and security review | Planned |
+
+## Known limitations of Phase 4
+
+- **Windows is still untested**, including the Windows Credential
+  Manager. On Linux the credential store was tested with gnome-keyring
+  (Secret Service); KWallet was not tried.
+- **Providers:** the end-to-end tests run against a local server that
+  speaks the OpenAI-compatible and Ollama formats. OpenAI, Anthropic and
+  Gemini request building and response parsing are unit-tested against a
+  local mock server from their documented formats, but no request was
+  made to the real services.
+- **Assistant:** chat only. There is no inline completion (ghost text),
+  no tool use or agent mode, and no image input. Token counts shown
+  before sending are estimates (characters ÷ 4). Workspace context is a
+  size-capped set of files, not a semantic search over the project.
+- **Applying changes:** a code block replaces the attached selection, the
+  selection it was asked about, or the current document, through a
+  review. Unified diffs are not interpreted, and one block changes one
+  document. Changes are applied to the buffer; the user saves.
+- **Chat history** (up to 30 conversations) is kept in the local database
+  in plain text, including the context that was sent.
+- **Mermaid:** labels are drawn as SVG text (HTML labels are off so that
+  exports match the preview), so Markdown and HTML inside labels are
+  limited. PNG and PDF exports are raster images at 2× size; the PDF is
+  an image in a PDF, not vector graphics. Exports use the preview's
+  light or dark theme.
+- **Mermaid to whiteboard:** flowcharts, sequence and class diagrams
+  become editable shapes; other diagram types are placed as one image.
+- **Whiteboard:** no collaboration, and the shape library panel is hidden
+  because it links to a website. Images placed in a drawing are stored
+  inside the `.excalidraw` file. Mouse drawing could not be automated
+  (WebKitGTK's WebDriver does not produce pointer events), so the tests
+  cover editing through paste, saving, reloading, templates and export.
+- **Markdown:** only diagrams are embedded. Other images are still shown
+  as their alt text, and diagrams linked from outside the open folder
+  are not read.
+- **Size:** Excalidraw's fonts add about 14 MB to the app (mostly the CJK
+  font). Mermaid (about 3 MB) and Excalidraw load only when first used.
+- **Performance** of diagrams was measured only roughly, in single runs
+  on a debug build (see [PERFORMANCE.md](PERFORMANCE.md)). A 200-node
+  Mermaid flowchart takes about 3 s to preview there. The assistant's
+  latency was not measured.
+
+## Known limitations of Phase 3
+
+- **Windows is still untested.** The terminal (ConPTY), shell discovery,
+  `.cmd` language-server launching and Git path handling are written for
+  Windows but have not run there.
+- **Terminal:** no shell integration (command marks, working-directory
+  tracking), no search in terminal output, no clickable links, and
+  terminals are not restored after a restart (by design they are never
+  started automatically).
+- **Large-file mode** has no syntax highlighting or language features,
+  edits whole lines, and searches in about 2 s per GB. The hex viewer is
+  read-only.
+- **Git:** no hunk or line staging, no stash, blame, rebase or merge
+  tools (conflicted files are listed and can be opened and staged once
+  fixed). Remote operations that need interactive authentication fail
+  with git's message instead of prompting; a credential helper is
+  needed.
+- **Language servers** are not bundled; Saras shows how to install them.
+  Code actions, semantic highlighting, inlay hints and call hierarchy are
+  not implemented. The outline and breadcrumbs still come from the
+  syntax tree. One server runs per language and folder. Hover works but
+  could not be covered by the automated tests.
+- **Problems** shows language-server diagnostics only. There is no
+  separate Output panel; a server's log opens as a document ("Language
+  Server: Show Log").
+- **Formatting:** Prettier's built-in languages only (no Prettier
+  plugins); project configuration is read from JSON files only, and only
+  layout options are used. CSS inside HTML is not minified, and the HTML
+  minifier keeps one space between inline elements so rendering cannot
+  change. Format Folder skips files with unsaved changes.
+- **Developer tools:** the Markdown preview shows images as their alt
+  text and links as plain text (nothing is loaded). The regex tester uses
+  JavaScript syntax; in WebKit a catastrophic pattern may be abandoned by
+  the engine and reported with a warning rather than as a timeout.
+  Snippets support tab stops and placeholders but not VS Code variables
+  (`$TM_FILENAME` and similar); choice lists insert their first option.
+  The JSON viewer parses on the UI thread (up to 64 MB). The colour
+  picker has no screen eyedropper.
+- **Performance** is measured for large files, hashing and one
+  formatting case (see [PERFORMANCE.md](PERFORMANCE.md)); typing latency,
+  memory and language-server latency are not.
 
 ## Known limitations of Phase 2
 
@@ -48,10 +132,9 @@
   path, not in a file in the folder, so they are not shared through
   version control. Renaming or moving the folder loses them.
 - **Symbols** (outline, go to symbol, breadcrumbs) come from the syntax
-  tree, not from a language server. Languages highlighted with a simple
-  tokenizer (Batch, Fish and other legacy modes) have no symbols.
-- **Formatting, the terminal and other Phase 3 features** are listed in
-  the palette and say they are not available yet.
+  tree. Languages highlighted with a simple tokenizer (Batch, Fish and
+  other legacy modes) have no symbols. Workspace symbols (Ctrl+T) need a
+  language server.
 
 ## Limitations carried over from Phase 1
 
@@ -60,9 +143,8 @@ These are real gaps, not bugs to discover:
 - **No CI yet.** The code avoids Unix-only APIs and handles Windows path
   rules (reserved names, illegal characters, drive paths).
 - **macOS** is not a target and has not been built.
-- **Files over 32 MiB** are refused with a clear message. There is no
-  large-file mode yet, and no hex viewer: binary files show a "binary
-  file" notice instead of opening.
+- **Files over 32 MiB** open in large-file mode (Phase 3), and binary
+  files can be opened in the hex viewer.
 - **Themes:** five built-in themes. Custom theme import is not exposed in
   the UI yet, though the validator for it exists in `@saras/themes`.
 - **Conflict detection** compares modification time (ms) and size. An
@@ -74,6 +156,5 @@ These are real gaps, not bugs to discover:
   explorer (see [SECURITY.md](SECURITY.md)). Open them with Open File (Ctrl+O).
 - **Recent paths** remain accessible to the UI until removed from the
   recent list. This is what lets the session restore without asking.
-- **Performance** is measured for startup and workspace search only (see
-  [PERFORMANCE.md](PERFORMANCE.md)).
-- **No bottom panel** (terminal, problems, output) yet.
+- **Performance** of startup and workspace search is measured in
+  [PERFORMANCE.md](PERFORMANCE.md).

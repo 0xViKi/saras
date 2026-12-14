@@ -52,3 +52,59 @@ export const LINE_ENDING_LABELS: Record<LineEnding, string> = {
   crlf: "CRLF",
   cr: "CR",
 };
+export type { ShellProfile } from "./generated/ShellProfile";
+export type { TerminalEvent } from "./generated/TerminalEvent";
+export type { TerminalExit } from "./generated/TerminalExit";
+export type { TerminalInfo } from "./generated/TerminalInfo";
+export type { TerminalSpawn } from "./generated/TerminalSpawn";
+export type { FileInspection } from "./generated/FileInspection";
+export type { IndexProgress } from "./generated/IndexProgress";
+export type { LargeFileInfo } from "./generated/LargeFileInfo";
+export type { LargeLine } from "./generated/LargeLine";
+export type { LargeMatch } from "./generated/LargeMatch";
+export type { LargeOpened } from "./generated/LargeOpened";
+export type { LargeSearchBatch } from "./generated/LargeSearchBatch";
+export type { LargeSearchQuery } from "./generated/LargeSearchQuery";
+export type { LargeSearchSummary } from "./generated/LargeSearchSummary";
+export type { LinesChunk } from "./generated/LinesChunk";
+export type { SaveProgress } from "./generated/SaveProgress";
+export type { LineEditOutcome } from "./generated/LineEditOutcome";
+
+// Git
+export type { GitBranch } from "./generated/GitBranch";
+export type { GitChange } from "./generated/GitChange";
+export type { GitCommit } from "./generated/GitCommit";
+export type { GitCommitFile } from "./generated/GitCommitFile";
+export type { GitFileContent } from "./generated/GitFileContent";
+export type { GitFileState } from "./generated/GitFileState";
+export type { GitInfo } from "./generated/GitInfo";
+export type { GitOperation } from "./generated/GitOperation";
+export type { GitOutput } from "./generated/GitOutput";
+export type { GitRemoteOp } from "./generated/GitRemoteOp";
+export type { GitRepoInfo } from "./generated/GitRepoInfo";
+export type { GitStatus } from "./generated/GitStatus";
+
+// Language servers
+export type { LspEvent } from "./generated/LspEvent";
+export type { ResolvedProgram } from "./generated/ResolvedProgram";
+
+// Developer tools
+export type { FileHashes } from "./generated/FileHashes";
+export type { HashAlgorithm } from "./generated/HashAlgorithm";
+export type { HashProgress } from "./generated/HashProgress";
+export type { HashResult } from "./generated/HashResult";
+
+// AI assistant
+export type { AiError } from "./generated/AiError";
+export type { AiErrorKind } from "./generated/AiErrorKind";
+export type { AiReply } from "./generated/AiReply";
+export type { ChatEvent } from "./generated/ChatEvent";
+export type { ChatMessage } from "./generated/ChatMessage";
+export type { ChatOutcome } from "./generated/ChatOutcome";
+export type { KeyLocation } from "./generated/KeyLocation";
+export type { KeyStatus } from "./generated/KeyStatus";
+export type { KeychainStatus } from "./generated/KeychainStatus";
+export type { ProviderConfig } from "./generated/ProviderConfig";
+export type { ProviderKind } from "./generated/ProviderKind";
+export type { Role } from "./generated/Role";
+export type { Usage } from "./generated/Usage";

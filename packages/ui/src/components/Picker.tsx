@@ -25,6 +25,14 @@ export interface PickerProps<T extends PickerItem> {
   /** Shown above the list, e.g. "Indexing…". */
   status?: ReactNode;
   initialQuery?: string;
+  /** Rows built from the query and shown first, unfiltered (e.g.
+   *  "Create branch <query>"). */
+  extraItems?: (query: string) => T[];
+  /** Called when the query changes (including on open), for pickers
+   *  whose items come from a search. */
+  onQueryChange?: (query: string) => void;
+  /** Skip fuzzy filtering: `items` are already the results for the query. */
+  unfiltered?: boolean;
 }
 
 const ROW = 30;
@@ -41,6 +49,9 @@ export function Picker<T extends PickerItem>({
   emptyText = "No results",
   status,
   initialQuery = "",
+  extraItems,
+  onQueryChange,
+  unfiltered,
 }: PickerProps<T>) {
   const [query, setQuery] = useState(initialQuery);
   const [active, setActive] = useState(0);
@@ -53,14 +64,22 @@ export function Picker<T extends PickerItem>({
     }
   }, [open, initialQuery]);
 
+  useEffect(() => {
+    if (open) onQueryChange?.(query);
+  }, [open, query, onQueryChange]);
+
   const results = useMemo(() => {
     const text = matchText ?? ((i: T) => (i.detail ? `${i.detail}/${i.label}` : i.label));
-    if (!query.trim()) return items.slice(0, 2000).map((item) => ({ item, match: null as FuzzyMatch | null, offset: 0 }));
-    return fuzzyFilter(items, query, text, 2000).map((r) => ({
-      ...r,
-      offset: text(r.item).length - r.item.label.length,
-    }));
-  }, [items, query, matchText]);
+    const extra = (extraItems?.(query) ?? []).map((item) => ({ item, match: null as FuzzyMatch | null, offset: 0 }));
+    if (!query.trim() || unfiltered) return [...extra, ...items.slice(0, 2000).map((item) => ({ item, match: null as FuzzyMatch | null, offset: 0 }))];
+    return [
+      ...extra,
+      ...fuzzyFilter(items, query, text, 2000).map((r) => ({
+        ...r,
+        offset: text(r.item).length - r.item.label.length,
+      })),
+    ];
+  }, [items, query, matchText, extraItems, unfiltered]);
 
   useEffect(() => list.current?.scrollToIndex(active), [active]);
 

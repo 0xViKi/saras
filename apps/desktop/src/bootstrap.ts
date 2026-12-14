@@ -2,9 +2,19 @@
  * Application start-up and window lifecycle wiring. Kept out of React so
  * the order of steps is explicit.
  */
+import { runningTerminalCount } from "./state/terminal";
 import { getCurrentWebview } from "@tauri-apps/api/webview";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { installKeyboard } from "./commands/keyboard";
+import { installGit, onGitFsChanges, refreshSoon } from "./state/git";
+import { installGitGutter } from "./state/gitGutter";
+import { installLsp } from "./lsp/manager";
+import { addHostExtension } from "./documents/buffers";
+import { installToolSource } from "./tools/source";
+import { loadSnippets } from "./tools/snippets";
+import { loadAiConfig } from "./ai/config";
+import { loadHistory } from "./ai/chat";
+import { userSnippetExtension } from "./tools/snippetSource";
 import { registerAppCommands } from "./commands/appCommands";
 import {
   checkDocsOnDisk,
@@ -38,10 +48,18 @@ export async function bootstrap(): Promise<() => Promise<void>> {
   useWorkspace.setState({ recentFolders: boot.recentFolders, recentFiles: boot.recentFiles });
   registerAppCommands();
   installKeyboard();
+  installGit();
+  installGitGutter();
+  installLsp();
+  installToolSource();
+  addHostExtension(userSnippetExtension);
 
   return async () => {
     if (rejected.length) toast("warning", "Some settings were invalid and were reset", rejected.join(", "));
     if (rejectedBindings.length) toast("warning", "Some keybindings were invalid and were ignored", rejectedBindings.join("\n"));
+    void loadSnippets();
+    void loadAiConfig();
+    void loadHistory();
     await restoreSession(boot);
     const zoom = useLayout.getState().zoom;
     if (zoom !== 1) void getCurrentWebview().setZoom(zoom);
@@ -57,6 +75,7 @@ async function wireWindow(): Promise<void> {
   await onWorkspaceChanged((batch) => {
     handleTreeChanges(batch.paths, batch.rescan);
     handleDiskChanges(batch.paths, batch.rescan);
+    onGitFsChanges(batch.paths, batch.rescan);
   });
   await onOpenPaths(async (paths) => {
     for (const p of paths) {
@@ -72,6 +91,9 @@ async function wireWindow(): Promise<void> {
   await win.onFocusChanged(({ payload: focused }) => {
     if (focused) {
       void checkDocsOnDisk();
+      // Git may have been used outside Saras (and .git may be outside the
+      // watched folder).
+      refreshSoon();
     } else if (getSetting("files.autoSave") === "onFocusChange") {
       const { docs } = useDocs.getState();
       for (const d of Object.values(docs)) if (d.dirty && d.path && !d.conflict) void saveDoc(d.id, { quiet: true });
@@ -79,8 +101,25 @@ async function wireWindow(): Promise<void> {
   });
 
   await win.onCloseRequested(async (event) => {
-    const dirty = Object.values(useDocs.getState().docs).filter((d) => d.dirty);
-    if (!getSetting("files.hotExit") && dirty.length > 0) {
+    const terminals = runningTerminalCount();
+    if (terminals > 0 && getSetting("terminal.confirmOnExit")) {
+      const choice = await ask({
+        title: "Running terminals",
+        message: `${terminals} terminal${terminals > 1 ? "s are" : " is"} still running. Quitting stops ${terminals > 1 ? "them" : "it"} and any programs running in ${terminals > 1 ? "them" : "it"}.`,
+        buttons: [
+          { value: "quit", label: "Quit", variant: "danger" },
+          { value: "cancel", label: "Cancel", variant: "ghost" },
+        ],
+        cancelValue: "cancel",
+      });
+      if (choice === "cancel") {
+        event.preventDefault();
+        return;
+      }
+    }
+    // Large-file edits cannot be kept by hot exit, so they always prompt.
+    const dirty = Object.values(useDocs.getState().docs).filter((d) => d.dirty && (!getSetting("files.hotExit") || d.status === "viewer"));
+    if (dirty.length > 0) {
       const names = dirty.slice(0, 5).map(docTitle).join(", ") + (dirty.length > 5 ? "…" : "");
       const choice = await ask({
         title: "Unsaved changes",
@@ -107,7 +146,7 @@ async function wireWindow(): Promise<void> {
         await Promise.all(dirty.map((d) => ipc.deleteRecovery(d.id).catch(() => {})));
         await saveSessionNow();
         flushSettings();
-    flushKeybindings();
+        flushKeybindings();
         return;
       }
     }

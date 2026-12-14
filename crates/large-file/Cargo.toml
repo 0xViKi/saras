@@ -1,0 +1,22 @@
+[package]
+name = "saras-large-file"
+description = "Large-file mode: background line index, viewport reads, line-level piece table, streaming search and save"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+saras-core.workspace = true
+saras-file-service.workspace = true
+saras-search.workspace = true
+serde.workspace = true
+ts-rs.workspace = true
+tracing.workspace = true
+encoding_rs.workspace = true
+memchr = "2"
+
+[dev-dependencies]
+tempfile.workspace = true
+
+[lints]
+workspace = true

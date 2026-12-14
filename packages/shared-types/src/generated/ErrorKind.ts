@@ -4,4 +4,4 @@
  * Machine-readable error category. The UI branches on this, never on the
  * human-readable message.
  */
-export type ErrorKind = "notFound" | "alreadyExists" | "permissionDenied" | "accessNotGranted" | "invalidPath" | "invalidInput" | "conflict" | "tooLarge" | "binary" | "unencodable" | "io" | "database" | "internal";
+export type ErrorKind = "notFound" | "alreadyExists" | "permissionDenied" | "accessNotGranted" | "invalidPath" | "invalidInput" | "conflict" | "tooLarge" | "binary" | "unencodable" | "io" | "database" | "unavailable" | "tool" | "internal";

@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-git-trust"
+description = "Enables the git_trust command without any pre-configured scope."
+commands.allow = ["git_trust"]
+
+[[permission]]
+identifier = "deny-git-trust"
+description = "Denies the git_trust command without any pre-configured scope."
+commands.deny = ["git_trust"]

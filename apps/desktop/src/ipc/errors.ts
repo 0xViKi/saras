@@ -3,7 +3,7 @@ import type { CommandError, ErrorKind } from "@saras/shared-types";
 /** Error raised by any IPC call. `kind` mirrors the Rust `ErrorKind`. */
 export class AppError extends Error {
   constructor(
-    readonly kind: ErrorKind | "unavailable",
+    readonly kind: ErrorKind,
     message: string,
   ) {
     super(message);

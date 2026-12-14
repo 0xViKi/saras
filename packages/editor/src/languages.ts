@@ -16,6 +16,20 @@ const EXTRA: LanguageDescription[] = [
     extensions: ["fish"],
     load: async () => new LanguageSupport(StreamLanguage.define((await import("./modes/fish")).fish)),
   }),
+  LanguageDescription.of({
+    name: "Mermaid",
+    alias: ["mermaid", "mmd"],
+    extensions: ["mmd", "mermaid"],
+    load: async () => new LanguageSupport(StreamLanguage.define((await import("./modes/mermaid")).mermaid)),
+  }),
+  // Excalidraw scenes are JSON; Saras shows them as a whiteboard and can
+  // also open them as text.
+  LanguageDescription.of({
+    name: "Excalidraw",
+    alias: ["excalidraw"],
+    extensions: ["excalidraw"],
+    load: async () => (await import("@codemirror/lang-json")).json(),
+  }),
 ];
 
 /** Extra extensions and file names for built-in languages. */
