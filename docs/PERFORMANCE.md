@@ -88,6 +88,22 @@ being applied, including starting the worker and loading Prettier for
 the first time. Later runs were not measured reliably and are not
 reported.
 
+### Diagrams (Phase 4)
+
+Debug app in the real webview, single runs, wall clock over WebDriver
+from the command to the result being on screen. The times include about
+300 ms of typing into the command palette and up to 300 ms of the
+preview's polling interval.
+
+| Case | Result |
+|---|---|
+| First Mermaid preview (loading Mermaid, then a 2-node flowchart) | 1.5 s |
+| Mermaid preview of a 200-node flowchart (Mermaid already loaded) | 3.0 s |
+| Opening a whiteboard with 1,000 rectangles (loading Excalidraw) | 0.85 s |
+
+The AI assistant's latency is dominated by the provider and was not
+measured.
+
 ## Design choices made for performance
 
 - **One editor view per group.** CodeMirror states are kept per document
@@ -100,6 +116,11 @@ reported.
   most 9,999 matches or for 40 ms, and highlights only visible matches.
 - **Cheap outline.** Document symbols are read from the existing syntax
   tree with a 200 ms budget and recomputed 300 ms after typing stops.
+- **Lazy diagram libraries.** Mermaid and Excalidraw are separate chunks
+  loaded the first time a diagram is shown; Mermaid renders one diagram
+  at a time, and Markdown previews cache rendered diagrams by source.
+- **Batched streaming.** AI response text is added to the chat at most
+  every 40 ms rather than per network chunk.
 - **Lazy grammars.** Each language is loaded with dynamic `import()` the
   first time a file of that type opens.
 - **Virtualised lists.** The explorer tree, quick open and the palette

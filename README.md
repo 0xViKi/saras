@@ -5,7 +5,7 @@ into a full workbench (terminal, language servers, Git, diagrams, AI
 assistance and collaboration). It is built with Rust, Tauri 2, React,
 TypeScript and CodeMirror 6.
 
-> **Status:** Phase 3 (performance and developer tools) is complete. See
+> **Status:** Phase 4 (AI assistant and diagrams) is complete. See
 > [docs/ROADMAP.md](docs/ROADMAP.md) for what exists today and what comes next.
 > Linux is built and tested. Windows has not been tested yet.
 
@@ -76,6 +76,25 @@ TypeScript and CodeMirror 6.
   UUID generator, timestamp converter and a snippet manager. A sanitised
   Markdown preview, and file comparison (with the saved file, with another
   file, or two files).
+- An optional AI assistant in a right sidebar for OpenAI, Anthropic,
+  Gemini, Ollama and OpenAI-compatible servers (local models included).
+  - Keys are kept in the OS credential store and bound to their endpoint.
+  - Responses stream.
+  - You choose what is sent: the selection, files, the workspace (with
+    limits), terminal output or problems. Each item can be previewed, and
+    you confirm before anything first goes to a remote provider.
+  - Suggested code changes are reviewed as diffs, can be accepted or
+    rejected per change, and can be reverted.
+- Diagrams:
+  - Mermaid files with a live preview and syntax errors by line.
+  - Excalidraw whiteboards (`.excalidraw`) saved as normal files.
+  - Templates: flowchart, fishbone, mind map, sequence, architecture,
+    network, UML class, ERD, data flow and threat model, plus Mermaid
+    flowchart, sequence, class, state, ER, Gantt, journey and mind map.
+  - Conversion from Mermaid to a whiteboard.
+  - Export to SVG, PNG and PDF.
+  - Mermaid blocks and linked diagram files drawn inside the Markdown
+    preview.
 
 ## Quick start
 
@@ -104,7 +123,9 @@ crates/large-file/       Line index, paging, edits and saves for huge files
 crates/terminal/         Shell discovery and PTY sessions
 crates/git/              Git through the git CLI
 crates/lsp/              Language-server processes and message framing
-crates/tools/            Streaming file hashing
+crates/tools/            Streaming file hashing, PNG to PDF
+crates/secrets/          API keys in the OS credential store
+crates/ai/               AI provider clients (streaming, cancellation)
 packages/editor/         CodeMirror 6 setup, languages and editor theme
 packages/keybindings/    Keybinding parser and resolver (chords, when clauses)
 packages/themes/         Theme model, presets, validation and contrast checks

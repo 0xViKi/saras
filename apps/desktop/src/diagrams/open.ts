@@ -1,7 +1,7 @@
 /** Opening diagrams from text (AI answers, Markdown). */
-import { newUntitled } from "../documents";
+import { openMermaidDocument } from "./commands";
 
-/** Open Mermaid source in a new editor. */
+/** Open Mermaid source in a new editor with a live preview beside it. */
 export async function openMermaidFromText(code: string): Promise<void> {
-  newUntitled({ content: code.endsWith("\n") ? code : `${code}\n`, languageId: "Mermaid" });
+  openMermaidDocument(code);
 }

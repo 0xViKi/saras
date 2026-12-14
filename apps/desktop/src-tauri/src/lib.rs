@@ -4,6 +4,7 @@
 
 mod commands;
 mod error;
+mod navigation;
 mod state;
 
 use state::AppState;
@@ -14,6 +15,7 @@ pub use error::CommandError;
 pub fn run() {
     init_logging();
     tauri::Builder::default()
+        .plugin(navigation::guard())
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_clipboard_manager::init())
         .setup(|app| {

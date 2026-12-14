@@ -5,6 +5,7 @@ import { CodecTool } from "./CodecTool";
 import { HashTool } from "./HashTool";
 import { JsonTool } from "./JsonTool";
 import { MarkdownPreview } from "./MarkdownPreview";
+import { MermaidPreview } from "../diagrams/MermaidPreview";
 import { RegexTool } from "./RegexTool";
 import { ColorTool, TimestampTool, UuidTool } from "./SmallTools";
 import { SnippetsTool } from "./SnippetsTool";
@@ -17,6 +18,7 @@ const SWITCHABLE: ToolId[] = ["codec", "hash", "json", "regex", "color", "uuid",
 export function ToolView({ doc }: { doc: DocMeta }) {
   const tool = doc.tool!;
   if (tool.id === "markdown") return tool.source ? <MarkdownPreview source={tool.source} /> : null;
+  if (tool.id === "mermaid") return tool.source ? <MermaidPreview source={tool.source} /> : null;
   return (
     <div className="tool" data-tool={tool.id}>
       <header className="tool__header">

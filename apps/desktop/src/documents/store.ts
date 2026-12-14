@@ -10,7 +10,7 @@ export type DocStatus = "loading" | "ready" | "error" | "viewer";
 export type ViewerKind = "large" | "hex" | "diff" | "tool";
 
 /** Developer tools shown as editor tabs. */
-export type ToolId = "codec" | "hash" | "json" | "regex" | "color" | "uuid" | "timestamp" | "snippets" | "markdown";
+export type ToolId = "codec" | "hash" | "json" | "regex" | "color" | "uuid" | "timestamp" | "snippets" | "markdown" | "mermaid";
 
 export const TOOL_TITLES: Record<ToolId, string> = {
   codec: "Encode / Decode",
@@ -22,11 +22,12 @@ export const TOOL_TITLES: Record<ToolId, string> = {
   timestamp: "Timestamp Converter",
   snippets: "Snippets",
   markdown: "Markdown Preview",
+  mermaid: "Diagram Preview",
 };
 
 export interface ToolRef {
   id: ToolId;
-  /** Document the tool works on (Markdown preview). */
+  /** Document the tool works on (Markdown and diagram previews). */
   source: string | null;
   /** Title override (e.g. "Preview README.md"). */
   title: string | null;

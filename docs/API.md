@@ -167,6 +167,40 @@ with `permissionDenied` while the repository is untrusted (see
 `HashAlgorithm` is `"md5" | "sha1" | "sha256" | "sha384" | "sha512"`;
 each `HashResult` carries `insecure: true` for MD5 and SHA-1.
 
+## AI
+
+The UI never receives a key: it can store one, delete it and ask where it
+is. `provider` is the provider's id (`[A-Za-z0-9_-]{1,64}`); it names the
+credential-store entry `ai:<provider>`.
+
+| Command | Arguments | Returns | Notes |
+|---|---|---|---|
+| `ai_keychain_status` | – | `KeychainStatus { available, message }` | Whether the OS credential store works. |
+| `ai_key_status` | `provider` | `KeyStatus { location, origin }` | `location` is `keychain`, `session` or null; `origin` is the endpoint origin the key is bound to. |
+| `ai_set_key` | `provider`, `endpoint`, `key`, `location` | – | Stores the key for `endpoint`'s origin (http/https only, at most 4096 bytes). `session` keeps it in memory until exit. |
+| `ai_delete_key` | `provider` | – | Removes the key from the store and from memory. |
+| `ai_chat` | `provider`, `config: ProviderConfig`, `messages: ChatMessage[]`, `requestId`, `onEvent: Channel<ChatEvent>` | `AiReply` | `{ status: "done", outcome: ChatOutcome }` or `{ status: "failed", error: AiError }`. Text arrives as `ChatEvent::Delta` while streaming. A key bound to another origin is refused (`config` error) and nothing is sent. |
+| `ai_cancel` | `requestId` | – | Stops a running `ai_chat`; its outcome has `cancelled: true` and the text so far. |
+| `ai_list_models` | `provider`, `config` | `{ Ok: string[] } \| { Err: AiError }` | The provider's model list. |
+
+`ProviderConfig { kind, endpoint, model, temperature, maxTokens,
+timeoutSecs, stream }`: `kind` is `openAi`, `anthropic`, `gemini`,
+`ollama` or `openAiCompatible`; an empty `endpoint` means the kind's
+default. `AiError { kind, message, status }` with `kind` one of `config`,
+`auth`, `rateLimited`, `notFound`, `badRequest`, `server`, `network`,
+`timeout`, `protocol`; messages never contain the key.
+
+## Export
+
+Binary bodies travel as the raw IPC request body, with parameters in
+percent-encoded `x-saras-*` headers.
+
+| Command | Arguments | Returns | Notes |
+|---|---|---|---|
+| `export_dialog` | `suggestedName`, `directory`, `filterName`, `extensions` | `string \| null` | Native save dialog with one file-type filter. The chosen path is granted. |
+| `write_binary_file` | body: bytes; header `x-saras-path` | – | granted. Atomic write, at most 256 MB. |
+| `export_pdf` | body: PNG bytes; headers `x-saras-path`, `x-saras-width`, `x-saras-height` (points), `x-saras-title` | – | granted. Wraps the image in a one-page PDF (`saras-tools::pdf`), keeping transparency. |
+
 ## Events (Rust → UI)
 
 | Event | Payload | When |

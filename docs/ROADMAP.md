@@ -8,9 +8,51 @@
 | 1 | Desktop shell, layout, themes, explorer, open/edit/save, tabs, session restore, hot exit, settings | **Done** (Linux tested) |
 | 2 | Editor: CodeMirror setup, languages, editor options, completion and snippets, navigation, find and workspace search/replace, editor groups and vertical tabs, VS Code / Vim / Emacs keymaps, keybinding editor, workspace settings | **Done** (Linux tested) |
 | 3 | Performance and developer tools: large-file mode, hex view and encoding inspector, integrated terminal, Git, language servers (LSP) and Problems panel, formatting and minification, developer utilities, Markdown preview, file comparison | **Done** (Linux tested) |
-| 4 | Diagrams (Excalidraw, Mermaid) and the AI assistant (pluggable providers, keys in the OS keychain) | Planned |
+| 4 | AI assistant (OpenAI, Anthropic, Gemini, Ollama, OpenAI-compatible; keys in the OS credential store; context sharing; reviewed, revertible changes), Mermaid previews and export, Excalidraw whiteboards, diagram templates, Mermaid to whiteboard, diagrams in Markdown | **Done** (Linux tested) |
 | 5 | Web app (Axum + PostgreSQL) and real-time collaboration | Planned |
 | 6 | Hardening: plugin permissions, packaging, auto-update, accessibility and security review | Planned |
+
+## Known limitations of Phase 4
+
+- **Windows is still untested**, including the Windows Credential
+  Manager. On Linux the credential store was tested with gnome-keyring
+  (Secret Service); KWallet was not tried.
+- **Providers:** the end-to-end tests run against a local server that
+  speaks the OpenAI-compatible and Ollama formats. OpenAI, Anthropic and
+  Gemini request building and response parsing are unit-tested against a
+  local mock server from their documented formats, but no request was
+  made to the real services.
+- **Assistant:** chat only. There is no inline completion (ghost text),
+  no tool use or agent mode, and no image input. Token counts shown
+  before sending are estimates (characters ÷ 4). Workspace context is a
+  size-capped set of files, not a semantic search over the project.
+- **Applying changes:** a code block replaces the attached selection, the
+  selection it was asked about, or the current document, through a
+  review. Unified diffs are not interpreted, and one block changes one
+  document. Changes are applied to the buffer; the user saves.
+- **Chat history** (up to 30 conversations) is kept in the local database
+  in plain text, including the context that was sent.
+- **Mermaid:** labels are drawn as SVG text (HTML labels are off so that
+  exports match the preview), so Markdown and HTML inside labels are
+  limited. PNG and PDF exports are raster images at 2× size; the PDF is
+  an image in a PDF, not vector graphics. Exports use the preview's
+  light or dark theme.
+- **Mermaid to whiteboard:** flowcharts, sequence and class diagrams
+  become editable shapes; other diagram types are placed as one image.
+- **Whiteboard:** no collaboration, and the shape library panel is hidden
+  because it links to a website. Images placed in a drawing are stored
+  inside the `.excalidraw` file. Mouse drawing could not be automated
+  (WebKitGTK's WebDriver does not produce pointer events), so the tests
+  cover editing through paste, saving, reloading, templates and export.
+- **Markdown:** only diagrams are embedded. Other images are still shown
+  as their alt text, and diagrams linked from outside the open folder
+  are not read.
+- **Size:** Excalidraw's fonts add about 14 MB to the app (mostly the CJK
+  font). Mermaid (about 3 MB) and Excalidraw load only when first used.
+- **Performance** of diagrams was measured only roughly, in single runs
+  on a debug build (see [PERFORMANCE.md](PERFORMANCE.md)). A 200-node
+  Mermaid flowchart takes about 3 s to preview there. The assistant's
+  latency was not measured.
 
 ## Known limitations of Phase 3
 

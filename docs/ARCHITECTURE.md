@@ -1,6 +1,6 @@
 # Architecture
 
-This document describes the system as it is at the end of Phase 3, and
+This document describes the system as it is at the end of Phase 4, and
 where the later phases plug in.
 
 ## Overview
@@ -50,7 +50,9 @@ argument is checked against the access registry (see
 | `saras-terminal` | Shell discovery per platform and PTY sessions (portable-pty, ConPTY on Windows) with incremental UTF-8 decoding of output. |
 | `saras-git` | Drives the `git` CLI in machine-readable formats: status (porcelain v2), file contents at revisions, stage/unstage/discard, commit, history, branches, remote operations with cancellation, and detection of repository config that would run programs. |
 | `saras-lsp` | Language-server processes: stdio transport with `Content-Length` framing and size limits, stderr log tail, graceful stop, program resolution (PATH, `.cmd`/`.bat` on Windows). The protocol itself is handled in the frontend. |
-| `saras-tools` | Streaming hashing (MD5, SHA-1, SHA-2) with progress and cancellation. |
+| `saras-tools` | Streaming hashing (MD5, SHA-1, SHA-2) with progress and cancellation; PNG to one-page PDF for diagram export. |
+| `saras-secrets` | API keys in the OS credential store (`keyring`), bound to an endpoint origin, with an in-memory session store as fallback. |
+| `saras-ai` | Chat with OpenAI, Anthropic, Gemini, Ollama and OpenAI-compatible servers: request building and response parsing per provider (`protocol.rs`), streaming over SSE or NDJSON, cancellation, timeouts, size limits and key redaction (`client.rs`). |
 | `saras-desktop` | Tauri app: command handlers, app state, drag and drop, logging. |
 
 Each crate is testable without Tauri. Command handlers are thin: they
@@ -192,9 +194,43 @@ A document has a `viewer`: the text editor (default), `large`, `hex`,
 tab and group system. The diff viewer (`@codemirror/merge`) compares any
 two sides: a Git revision, the index, the working tree, the saved file on
 disk or an open buffer. Tool tabs (encode/decode, hashing, JSON, regex,
-colour, UUID, timestamps, snippets, Markdown preview) keep their inputs
+colour, UUID, timestamps, snippets, Markdown and diagram previews) keep their inputs
 per tab in `tools/toolState.ts`, so switching tabs does not lose them, and
 read from or write back to the last text editor (`tools/source.ts`).
+
+### AI assistant
+
+`ai/` holds the frontend side: provider configuration (`config.ts`,
+persisted in its own settings scope, without keys), context collection
+(`context.ts`: selection, documents, files, workspace with limits,
+terminal output, problems), prompt assembly (`prompt.ts`), the chat
+store with streaming and history (`chat.ts`), and applying code blocks
+(`apply.ts`). A code block is applied through an editable review
+(`createReviewView` in `@saras/editor`, built on `@codemirror/merge`),
+then dispatched to the buffer as one undoable change. The edit is
+recorded so the chat can revert it. The sidebar (`components/ai/`) sits
+to the right of the editor area.
+
+### Diagrams
+
+- **Mermaid** (`diagrams/mermaid.ts`) is loaded on first use and renders
+  one diagram at a time. A Mermaid document gets a preview tool tab
+  (`components/diagrams/MermaidPreview.tsx`) that re-renders as the text
+  changes and keeps the last good diagram under any error.
+- **Whiteboards:** an `.excalidraw` document is a normal text document
+  (JSON) shown by `ExcalidrawView` instead of the editor. Canvas edits
+  are serialized back into the buffer, so saving, dirty state, hot exit
+  and the text view all keep working. Text changes made elsewhere are
+  loaded into the canvas. Excalidraw is loaded lazily (`excalidrawLib.ts`);
+  its fonts are served from the app (`vite.config.ts`).
+- **Templates** (`mermaidTemplates.ts`, `whiteboardTemplates.ts`) create
+  untitled documents. Whiteboard templates are element skeletons; arrow
+  geometry is computed from the shapes they connect.
+- **Conversion** uses `@excalidraw/mermaid-to-excalidraw`.
+- **Export** (`exporting.ts`) produces SVG text, PNG through a canvas and
+  PDF natively from that PNG.
+- **Markdown** previews draw Mermaid blocks and linked diagram files
+  (`embed.ts`).
 
 ### Git
 
@@ -235,9 +271,6 @@ Rust structs crossing the IPC boundary derive `ts_rs::TS`. Running
 
 ## Where later phases attach
 
-- **Diagrams and AI (Phase 4):** diagrams as another viewer kind. AI
-  providers behind a native crate, so keys never reach the webview;
-  secrets go to the OS keychain, never SQLite.
 - **Web app and collaboration (Phase 5):** an Axum server reusing the
   `core`, `file-service`, `search` and `persistence` crates, with
   PostgreSQL in place of SQLite behind a storage trait. The edit replay

@@ -1,7 +1,7 @@
 # Dependencies
 
 Direct dependencies and their licences, as resolved in the lockfiles when
-Phase 3 was finished. All are compatible with Saras's Apache-2.0 licence.
+Phase 4 was finished. All are compatible with Saras's Apache-2.0 licence.
 Transitive dependencies are not listed here; run `cargo tree` or
 `pnpm licenses list` for the full set.
 
@@ -29,6 +29,12 @@ Transitive dependencies are not listed here; run `cargo tree` or
 | portable-pty | 0.9 | MIT | Pseudo-terminals for the integrated terminal (ConPTY on Windows) |
 | tauri-plugin-clipboard-manager | 2.5 | Apache-2.0 OR MIT | Terminal copy and paste |
 | md-5, sha1, sha2, digest | 0.10 | MIT OR Apache-2.0 | File and text hashing |
+| keyring | 4.2 | MIT OR Apache-2.0 | OS credential store for API keys (Secret Service via zbus on Linux, Credential Manager on Windows) |
+| reqwest | 0.13 | MIT OR Apache-2.0 | HTTPS client for AI providers (no default features: rustls, streaming, HTTP/2, system proxy) |
+| rustls with aws-lc-rs | 0.23 / 1.20 | Apache-2.0 OR ISC OR MIT / ISC AND Apache-2.0 (aws-lc-sys also includes MIT and BSD-3-Clause code) | TLS and its cryptography |
+| tokio, futures-util | 1 / 0.3 | MIT / MIT OR Apache-2.0 | Streaming responses, timeouts, cancellation |
+| pdf-writer | 0.15 | MIT OR Apache-2.0 | PDF export |
+| png, miniz_oxide | 0.18 / 0.9 | MIT OR Apache-2.0 / MIT OR Zlib OR Apache-2.0 | Decoding PNG for PDF export |
 
 Git is used through the user's installed `git` command-line tool, and
 language servers are the user's own installed programs; neither is
@@ -56,6 +62,10 @@ bundled.
 | csso | 5.0 | MIT | CSS minification (structure-preserving mode) |
 | html-minifier-terser | 7.2 | MIT | HTML minification. Its optional `clean-css` dependency is replaced at build time by a stub (CSS inside HTML is not minified), because it needs Node built-ins. |
 | marked | 18.4 | MIT | Markdown preview (output sanitised) |
+| mermaid | 11.17 | MIT | Mermaid diagrams (loaded on first use, `securityLevel: "strict"`) |
+| @excalidraw/excalidraw | 0.18 | MIT | Whiteboard (loaded on first use). Its fonts are bundled with the app: Excalifont, Virgil, Xiaolai, Nunito, Lilita One, Liberation Sans, Assistant and Cascadia under the SIL Open Font Licence 1.1, and Comic Shanns under MIT. |
+| @excalidraw/mermaid-to-excalidraw | 2.2 | MIT | Mermaid to whiteboard conversion |
+| @codemirror/lang-json | 6.0 | MIT | Highlighting `.excalidraw` files as text |
 | @replit/codemirror-vim | 6.4 | MIT | Vim emulation |
 | @replit/codemirror-minimap | 0.5 | MIT | Minimap |
 | @replit/codemirror-indentation-markers | 6.5 | MIT | Indent guides |

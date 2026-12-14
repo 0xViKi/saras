@@ -10,7 +10,10 @@ compromised:
 
 1. It can only call the commands listed in [API.md](API.md).
 2. Those commands only touch paths the user explicitly chose.
-3. It cannot load remote code or reach the network.
+3. It cannot load remote code or reach the network. The only network
+   traffic is the optional AI assistant's, made natively, to an endpoint
+   the user configured, when the user presses Send (see
+   [AI providers](#ai-providers)).
 
 Since Phase 3 Saras also runs programs: shells in the terminal, `git`
 and language servers. Each of those runs with the user's own rights, so
@@ -58,14 +61,22 @@ session restore work without asking again.
   text (`clipboard-manager`, used by the terminal's copy and paste).
   There is no `fs`, `shell`, `http` or `opener` plugin: programs are
   started only by the fixed Rust commands described below.
-- `withGlobalTauri` is off, and `freezePrototype` is on.
+- `withGlobalTauri` is off, and `freezePrototype` is on. A few
+  dependencies assign `toString`/`valueOf` on objects that inherit them
+  from the frozen `Object.prototype` (xterm.js, dayjs inside Mermaid);
+  a build step (`vite.config.ts`) rewrites those assignments into
+  `Object.defineProperty`, so the hardening stays on.
+- A navigation guard (`src-tauri/src/navigation.rs`) refuses any
+  navigation of the window away from the app (a link in a document or a
+  drawing cannot load a web page into it). Links in whiteboards are
+  copied to the clipboard instead of opened.
 - Content Security Policy: `default-src 'self'`, `script-src 'self'`
-  (no `eval`, no inline scripts), `connect-src` limited to the IPC
-  endpoint, and `object-src`, `frame-src`, `base-uri` and `form-action`
+  (no `eval`, no inline scripts), `connect-src` limited to the app's own
+  files (Excalidraw reads its bundled fonts) and the IPC endpoint, and `object-src`, `frame-src`, `base-uri` and `form-action`
   set to `'none'`. `style-src` allows `'unsafe-inline'` because CodeMirror
   injects style elements at runtime.
-- Fonts are bundled (`@fontsource-variable`); nothing is fetched at
-  runtime.
+- Fonts are bundled (`@fontsource-variable`, and Excalidraw's fonts under
+  `/excalidraw-assets/`); nothing is fetched at runtime.
 - Web workers (formatting, regex tester) are bundled same-origin scripts,
   allowed by `script-src 'self'`.
 
@@ -163,6 +174,45 @@ for (rename, code actions) are applied to open editors and left unsaved.
 folder's workspace settings cannot set them, so opening a repository can
 never choose a program to run or make one start by itself.
 
+## AI providers
+
+The assistant is optional (`ai.enabled`, on by default but inert until a
+provider is set up) and turning it off removes it from the UI.
+
+- **Nothing is sent without Send.** A request contains the conversation,
+  the user's instructions and the context chips the user attached.
+  Each chip opens a preview of exactly the text that is sent. The
+  composer names the destination ("Sends to api.openai.com", or "this
+  computer" for local servers) and estimates the size. Attaching the
+  workspace lists the files first and asks; it is capped by
+  `ai.workspaceMaxFiles` and `ai.workspaceMaxKB`, skips binary and large
+  files, and is never attached automatically.
+- **Consent per origin.** The first request to a provider on another
+  computer asks for confirmation, naming the origin and the amount of data.
+  Changing the endpoint to another origin asks again.
+- **Keys** are stored in the OS credential store (`saras-secrets`, using
+  `keyring`: Windows Credential Manager, the Secret Service on Linux,
+  the Keychain on macOS) under the service `dev.saras.Saras`. The key
+  never returns to the webview: the UI can set, delete and ask whether
+  one exists. Each key is bound to the endpoint origin it was saved for and is
+  never sent anywhere else, so editing an endpoint cannot leak a key to a
+  new host. Where no credential store is available, a key can be kept in
+  memory for the session only. Keys are not in SQLite, settings,
+  localStorage or logs.
+- **Requests** are made by `saras-ai` with `reqwest` + rustls. Redirects
+  are not followed, connect and read timeouts apply, and request and
+  response sizes are capped. Error messages from providers are redacted
+  of the key before they reach the UI or the log. Logs record only the
+  provider id, kind, model and message count.
+- **Changes are proposals.** A code block from a response is applied only
+  through a review that shows each change as a diff, can be edited, and
+  applies to the editor buffer (undoable, revertible from the chat). It
+  is never written to disk by itself, and it is refused if the document
+  changed since the review opened. Responses are rendered as Markdown
+  through the same sanitizer as the preview, and code is never run.
+- AI settings are application-only: a folder's workspace settings cannot
+  configure a provider or change the limits.
+
 ## Untrusted content in tools
 
 - **Markdown preview** renders with `marked`, then through Saras's HTML
@@ -170,6 +220,14 @@ never choose a program to run or make one start by itself.
   links are inert text, and only a short allow-list of elements and
   attributes survives. Nothing in a preview can load a resource or run
   script (the CSP would also block both).
+- **Diagrams.** Mermaid runs with `securityLevel: "strict"` (labels are
+  sanitized, click handlers and scripts are disabled) and loads nothing.
+  The Markdown preview draws ```` ```mermaid ```` blocks, and image links
+  to `.mmd`, `.mermaid` and `.excalidraw` files, which are read only from
+  inside the open folder (or the Markdown file's folder when none is
+  open). Excalidraw's AI, collaboration and library-browsing features are
+  not enabled; exports are written only to the path chosen in the save
+  dialog (`export_dialog` grants just that file).
 - **Formatting and minification** (Prettier, Terser, csso,
   html-minifier-terser) run in a Web Worker on the document text. They
   parse code but never evaluate it. Project Prettier configuration is
@@ -193,9 +251,11 @@ never choose a program to run or make one start by itself.
 hot-exit copies of unsaved buffers, user snippets and the list of
 trusted Git repositories. The hot-exit copies are plain text, with the
 same exposure as the files themselves, in the user's app data directory.
-No secrets are stored yet. Later phases will store API keys and
-tokens in the OS keychain (Windows Credential Manager, Secret Service on
-Linux), never in SQLite or settings.
+AI provider settings (endpoints, models, options, which origins
+the user agreed to send data to) and chat history are stored there too;
+chat history contains what was sent, including attached context, and can
+be deleted from the History view. API keys are never stored there: they
+are in the OS credential store (see [AI providers](#ai-providers)).
 
 ## Reporting a vulnerability
 

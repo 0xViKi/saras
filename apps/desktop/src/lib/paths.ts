@@ -59,3 +59,18 @@ export function rebase(path: string, from: string, to: string): string | null {
   if (rel === null) return null;
   return rel === "" ? to : join(to, rel.split("/").join(separatorOf(to)));
 }
+
+/** Resolve a relative link (with "/" or "\" separators, "." and "..")
+ *  against a directory. Returns null for absolute links. */
+export function resolveRelative(dir: string, link: string): string | null {
+  if (/^([a-zA-Z]:)?[\\/]/.test(link)) return null;
+  const sep = separatorOf(dir);
+  const parts = dir.replace(/[\\/]+$/, "").split(SEP);
+  for (const seg of link.split(SEP)) {
+    if (!seg || seg === ".") continue;
+    if (seg === "..") {
+      if (parts.length > 1) parts.pop();
+    } else parts.push(seg);
+  }
+  return parts.join(sep) || sep;
+}

@@ -1,6 +1,7 @@
 import { ENCODING_LABELS, type GitBranch, type TextEncoding } from "@saras/shared-types";
+import { diagramTemplates } from "../../diagrams/commands";
 import { bookmarkLines, documentSymbols, EditorSelection, languageNames } from "@saras/editor";
-import { Bookmark, Clock, FileText, GitBranch as GitBranchIcon, Plus, Terminal } from "lucide-react";
+import { Bookmark, Clock, FileText, GitBranch as GitBranchIcon, Plus, Shapes, Terminal, Workflow } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Button, Modal, Picker, ToastStack, type PickerItem } from "@saras/ui";
 import { openFile, reopenWithEncoding, setDocLanguage, setSaveEncoding, useDocs } from "../../documents";
@@ -47,6 +48,7 @@ export function Overlays() {
       <SnippetPicker open={overlay === "snippets"} />
       <QuickOpen open={overlay === "aiFiles"} onPickPath={(p) => void addFileToContext(p)} placeholder="Attach a file to the AI message" />
       <AiReview />
+      <DiagramTemplatePicker open={overlay === "diagramTemplates"} />
       <SettingsPanel open={overlay === "settings"} onClose={closeOverlay} />
       <KeybindingsPanel open={overlay === "keybindings"} onClose={closeOverlay} />
       <DialogHost />
@@ -209,6 +211,24 @@ function BookmarkPicker({ open }: { open: boolean }) {
       emptyText={items.length === 0 ? "No bookmarks in this file. Toggle one with Ctrl+Alt+K." : "No matching bookmarks"}
     />
   );
+}
+
+type TemplateItem = PickerItem & { run: () => void };
+
+function DiagramTemplatePicker({ open }: { open: boolean }) {
+  const items = useMemo<TemplateItem[]>(
+    () =>
+      diagramTemplates().map((t) => ({
+        id: t.id,
+        label: t.label,
+        detail: t.detail,
+        hint: t.kind,
+        icon: t.kind === "Whiteboard" ? <Shapes size={14} /> : <Workflow size={14} />,
+        run: t.run,
+      })),
+    [],
+  );
+  return <Picker open={open} onClose={closeOverlay} items={items} placeholder="Choose a diagram template" matchText={(i) => `${i.label} ${i.hint ?? ""}`} onPick={(i) => (i as TemplateItem).run()} emptyText="No templates match" />;
 }
 
 function ShellPicker({ open }: { open: boolean }) {

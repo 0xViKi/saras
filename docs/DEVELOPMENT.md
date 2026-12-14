@@ -128,6 +128,29 @@ The language-server and Git tests need `git` on `PATH`; the
 TypeScript language server they use is a dev dependency of `tests/e2e`,
 so `pnpm install` provides it.
 
+The AI tests (`specs/ai.e2e.mjs`) talk to a local test server
+(`fixtures/aiServer.mjs`) and keep keys in a real Secret Service: they
+start a private D-Bus session with an unlocked gnome-keyring. They are
+skipped if these are missing:
+
+```bash
+sudo apt-get install -y dbus gnome-keyring libsecret-tools
+```
+
+The diagram tests answer the native save dialog with xdotool (the export
+checks are skipped without it):
+
+```bash
+sudo apt-get install -y xdotool
+```
+
+The credential-store unit test in `saras-secrets` writes to the real
+keychain, so it runs only when asked:
+
+```bash
+SARAS_KEYRING_TEST=1 cargo test -p saras-secrets real_keychain
+```
+
 Known WebKitWebDriver quirk: it can drop a repeated keystroke ("gamma"
 arrives as "gama"). Test strings avoid doubled letters.
 

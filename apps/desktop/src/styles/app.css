@@ -3520,3 +3520,149 @@
   flex: 1;
   min-width: 120px;
 }
+
+/* ── Diagrams ─────────────────────────────────────────────────────────── */
+
+.diagram-preview,
+.whiteboard {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-height: 0;
+  background: var(--ui-surface);
+}
+.diagram-preview__bar {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 8px;
+  border-bottom: 1px solid var(--ui-border);
+  background: var(--ui-panel);
+  flex-wrap: wrap;
+}
+.diagram-preview__spacer {
+  flex: 1;
+}
+.diagram-preview__zoom {
+  min-width: 48px;
+  font-size: var(--fs-xs);
+  color: var(--ui-text-muted);
+  background: none;
+  border: 0;
+  cursor: pointer;
+}
+.diagram-preview__error {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 8px 12px;
+  color: var(--ui-text);
+  background: color-mix(in srgb, var(--ui-danger) 12%, transparent);
+  border-bottom: 1px solid color-mix(in srgb, var(--ui-danger) 40%, transparent);
+  font-size: var(--fs-xs);
+}
+.diagram-preview__error > svg {
+  color: var(--ui-danger);
+  flex: none;
+  margin-top: 2px;
+}
+.diagram-preview__error > div {
+  flex: 1;
+  min-width: 0;
+}
+.diagram-preview__error pre {
+  margin: 4px 0 0;
+  white-space: pre-wrap;
+  font-family: var(--editor-font-family);
+  max-height: 140px;
+  overflow: auto;
+}
+.diagram-preview__canvas {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  padding: 16px;
+}
+.diagram-preview__canvas[data-theme="default"] {
+  background: #ffffff;
+}
+.diagram-preview__canvas[data-theme="dark"] {
+  background: #1e1e1e;
+}
+.diagram-preview__canvas.is-stale .diagram-preview__svg {
+  opacity: 0.35;
+}
+.diagram-preview__svg svg {
+  display: block;
+  margin: 0 auto;
+}
+.diagram-preview__canvas:not(.is-fit) .diagram-preview__svg svg {
+  max-width: none !important;
+}
+.diagram-preview__canvas.is-fit .diagram-preview__svg {
+  height: 100%;
+}
+.diagram-preview__canvas.is-fit .diagram-preview__svg svg {
+  max-width: 100%;
+  max-height: 100%;
+}
+
+.whiteboard__canvas {
+  flex: 1;
+  min-height: 0;
+  position: relative;
+}
+/* The library browser links to a website; Saras does not open the web. */
+.whiteboard__canvas .default-sidebar-trigger {
+  display: none !important;
+}
+.whiteboard__canvas .excalidraw {
+  --ui-font: var(--font-ui, "Inter Variable", sans-serif);
+}
+
+.diagram-error {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  margin: 24px;
+  padding: 16px;
+  border: 1px solid color-mix(in srgb, var(--ui-danger) 40%, transparent);
+  border-radius: var(--radius-md, 6px);
+  background: color-mix(in srgb, var(--ui-danger) 8%, transparent);
+  color: var(--ui-text);
+}
+.diagram-error > svg {
+  color: var(--ui-danger);
+  flex: none;
+}
+.diagram-error p {
+  margin: 4px 0 0;
+  color: var(--ui-text-muted);
+  font-size: var(--fs-xs);
+}
+
+.md-diagram {
+  display: block;
+  margin: 12px 0;
+}
+.md-diagram__render {
+  overflow-x: auto;
+  padding: 8px;
+  border-radius: var(--radius-sm);
+  background: #ffffff;
+}
+[data-theme-kind="dark"] .md-diagram__render {
+  background: #1e1e1e;
+}
+.md-diagram__render svg {
+  display: block;
+  max-width: 100%;
+  height: auto;
+  margin: 0 auto;
+}
+.md-diagram__render.is-error {
+  background: color-mix(in srgb, var(--ui-danger) 10%, transparent);
+  color: var(--ui-text);
+  font-size: var(--fs-xs);
+  white-space: pre-wrap;
+}
