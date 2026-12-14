@@ -155,11 +155,28 @@ stands:
 | Saras (debug) | 100 MB | 1604 ms | 1089–1652 ms | 1603 ms | 327 MB |
 | Mousepad | 100 MB | 2789 ms | 2732–2844 ms | – | 470 MB |
 
+Release build, same setup (5 runs after 1 warm-up, memory PSS after 2 s):
+
+| Editor | File | Open (median) | Range | Saras `files-painted` | Memory |
+|---|---|---|---|---|---|
+| Saras (release) | 1 KB | 1126 ms | 998–1136 ms | 1131 ms | 263 MB |
+| Mousepad | 1 KB | 196 ms | 179–205 ms | – | 68 MB |
+| Saras (release) | 10 MB | 1278 ms | 1099–1306 ms | 1296 ms | 299 MB |
+| Mousepad | 10 MB | 438 ms | 437–458 ms | – | 114 MB |
+| Saras (release) | 100 MB | 1253 ms | 1250–1285 ms | 1260 ms | 309 MB |
+| Mousepad | 100 MB | 2721 ms | 2702–2749 ms | – | 471 MB |
+
+Release start-up marks, 1 KB file, 3 runs: `setup` 103–115, `page-load-started`
+679–690, `page-load-finished` 713–720, `bootstrap` 845–851, `first-paint`
+961–967, `ready` 1057–1062, `files-painted` 1090–1095 ms. About 575 ms
+(`setup` to `page-load-started`) is WebKitGTK starting its web process
+under software rendering; the release build barely changes it.
+
 As expected for a webview application, Saras starts more slowly and uses
 more memory than a native GTK editor for small files. From 100 MB it is
 faster and smaller, because large-file mode (above 32 MiB) pages the file
-instead of loading it. Release builds on real hardware, and Windows, are
-still to be measured.
+instead of loading it. Real hardware with GPU compositing, and Windows,
+are still to be measured.
 
 ### Diagrams (Phase 4)
 
