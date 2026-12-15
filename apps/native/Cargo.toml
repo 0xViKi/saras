@@ -29,6 +29,9 @@ similar = "2"
 saras-lsp = { path = "../../crates/lsp" }
 lsp-types = { version = "0.97", features = ["proposed"] }
 anyhow = "1"
+saras-ai = { path = "../../crates/ai" }
+saras-secrets = { path = "../../crates/secrets" }
+tokio = { version = "1", features = ["rt-multi-thread", "sync", "time"] }
 alacritty_terminal = { version = "0.26", default-features = false }
 futures = "0.3"
 dirs = "6"

@@ -60,7 +60,7 @@ impl LspState {
 /// One row of the Problems list.
 #[derive(Clone)]
 pub(super) struct Problem {
-    path: PathBuf,
+    pub(super) path: PathBuf,
     line: u32,
     character: u32,
     encoding: Encoding,
@@ -669,6 +669,25 @@ pub(super) fn problem_row(p: &Problem, root: Option<&Path>) -> CommandItem {
                         .child(place.clone()),
                 )
         })
+}
+
+/// One problem as a line of text ("src/a.rs:3:5: error: message").
+pub(super) fn problem_line(p: &Problem, path: &str) -> String {
+    let severity = if p.severity == DiagnosticSeverity::ERROR {
+        "error"
+    } else if p.severity == DiagnosticSeverity::WARNING {
+        "warning"
+    } else if p.severity == DiagnosticSeverity::INFORMATION {
+        "info"
+    } else {
+        "hint"
+    };
+    format!(
+        "{path}:{}:{}: {severity}: {}",
+        p.line + 1,
+        p.character + 1,
+        p.message
+    )
 }
 
 #[cfg(test)]

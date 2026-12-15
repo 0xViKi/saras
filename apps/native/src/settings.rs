@@ -5,6 +5,7 @@
 //! the settings that differ. A file that doesn't parse leaves the previous
 //! settings in place and reports the error.
 
+use crate::ai::{self, ProviderSetting};
 use crate::lsp_client::{check_command, ServerSetting};
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
@@ -56,6 +57,16 @@ pub struct Settings {
     /// Start a language server when a file of its language opens, instead
     /// of only on "Language Server: Start".
     pub lsp_auto_start: bool,
+    /// Show the AI assistant. Off removes it from the window and the
+    /// command palette. With no provider it sends nothing.
+    pub ai_enabled: bool,
+    /// AI providers by id. Keys are not here: "AI: Set API Key" keeps them
+    /// in the system credential store.
+    pub ai_providers: BTreeMap<String, ProviderSetting>,
+    /// The provider id to use; empty for the first one.
+    pub ai_provider: String,
+    /// Extra instructions sent with every AI request.
+    pub ai_instructions: String,
 }
 
 impl Default for Settings {
@@ -77,6 +88,10 @@ impl Default for Settings {
             git_path: String::new(),
             lsp_servers: BTreeMap::new(),
             lsp_auto_start: false,
+            ai_enabled: true,
+            ai_providers: BTreeMap::new(),
+            ai_provider: String::new(),
+            ai_instructions: String::new(),
         }
     }
 }
@@ -119,6 +134,7 @@ impl Settings {
                 check_command(c).map_err(|e| format!("lspServers.{id}: {e}"))?;
             }
         }
+        ai::validate(&s.ai_providers, &s.ai_provider)?;
         Ok(s)
     }
 
@@ -188,6 +204,11 @@ mod tests {
         assert!(Settings::parse(r#"{ "lspServers": { "x": { "command": "a/b" } } }"#).is_err());
         assert!(Settings::parse(r#"{ "lspServers": { "x": { "cmd": "ab" } } }"#).is_err());
         assert!(Settings::parse(r#"{ "lspServers": { "x": { "command": "ab" } } }"#).is_ok());
+        assert!(Settings::parse(r#"{ "aiProvider": "none" }"#).is_err());
+        assert!(Settings::parse(
+            r#"{ "aiProviders": { "o": { "kind": "ollama", "model": "m" } }, "aiProvider": "o" }"#
+        )
+        .is_ok());
     }
 
     #[test]

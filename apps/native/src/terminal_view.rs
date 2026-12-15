@@ -210,6 +210,29 @@ impl TerminalView {
         }
     }
 
+    /// The last `max_lines` lines of output (scrollback and screen), with
+    /// trailing blank lines removed. Read only when the user attaches the
+    /// terminal to an AI message.
+    pub fn recent_text(&self, max_lines: usize) -> String {
+        let t = self.term.lock();
+        let grid = t.grid();
+        let top = -(grid.history_size() as i32);
+        let bottom = grid.screen_lines() as i32 - 1;
+        let start = top.max(bottom - max_lines as i32 + 1);
+        let last_col = Column(grid.columns().saturating_sub(1));
+        let text = t.bounds_to_string(
+            GridPoint::new(Line(start), Column(0)),
+            GridPoint::new(Line(bottom), last_col),
+        );
+        drop(t);
+        let lines: Vec<&str> = text.lines().map(str::trim_end).collect();
+        let end = lines
+            .iter()
+            .rposition(|l| !l.is_empty())
+            .map_or(0, |i| i + 1);
+        lines[..end].join("\n")
+    }
+
     pub fn exited(&self) -> Option<Option<u32>> {
         self.exit
     }

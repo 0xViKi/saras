@@ -288,6 +288,30 @@ The differences are within the run-to-run range (84–126 ms).
   a completion, hover or definition needs it). Completion, hover and Go to
   Definition with pyright on a small file felt immediate; not timed.
 
+### Native app, fourth milestone (N4)
+
+N4 added the AI assistant. Nothing of it runs at start-up: the request
+thread (a one-worker tokio runtime for `reqwest`) starts with the first
+request, and the key status is read when the panel is first shown. On the
+test machine for this milestone, the N3 and N4 builds were measured side
+by side (no window manager, warm cache, PSS after 2 s, empty
+`SARAS_NATIVE_HOME`); this machine is slower than the one used for N1 to N3:
+
+| File | N4 | N3 (same machine) |
+|---|---|---|
+| 1 KB | 112 ms, 145 MB | 108 ms, 146 MB |
+| 10 MB | 155 ms, 179 MB | 162 ms, 178 MB (9 runs each) |
+| 100 MB | 112 ms, 144 MB | 116 ms, 144 MB |
+
+The differences are within the run-to-run range (80–198 ms). The binary
+grew from 121 MB to 131 MB (unstripped) with `reqwest`, rustls and the
+credential-store client.
+
+- Answers stream into the panel; tokens that arrive together are drawn in
+  one frame.
+- Building the request copies the attached text once; context items are
+  limited to 2 MiB each and the request to 8 MiB (by `saras-ai`).
+
 ### Diagrams (Phase 4)
 
 Debug app in the real webview, single runs, wall clock over WebDriver

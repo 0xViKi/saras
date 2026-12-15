@@ -1,6 +1,7 @@
 //! The main window: sidebar (explorer or folder search), tabs, editor,
 //! status bar, and the command palette / quick open overlay.
 
+use crate::ai_panel::AiPanel;
 use crate::diff_view::DiffView;
 use crate::document::{self, FileFormat, Opened, SaveError};
 use crate::git_panel::{GitEvent, GitPanel, Remote};
@@ -28,6 +29,7 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
+mod ai;
 mod git;
 mod lsp;
 pub use git::BranchItem;
@@ -74,7 +76,31 @@ actions!(
         GitSwitchBranch,
         LspStart,
         LspStop,
-        ShowProblems
+        ShowProblems,
+        ShowAi,
+        AiNewChat,
+        AiStop,
+        AiSetKey,
+        AiDeleteKey,
+        AiAttachSelection,
+        AiAttachFile,
+        AiAttachProblems,
+        AiAttachTerminal,
+        AiExplain,
+        AiExplainErrors,
+        AiGenerate,
+        AiRefactor,
+        AiOptimise,
+        AiDocument,
+        AiComments,
+        AiTests,
+        AiSummarise,
+        AiTranslate,
+        AiTerminalOutput,
+        AiLogs,
+        AiConfig,
+        AiRegex,
+        AiMermaid
     ]
 );
 
@@ -107,6 +133,7 @@ pub fn bind_keys(cx: &mut App) {
         KeyBinding::new("ctrl-`", ToggleTerminal, None),
         KeyBinding::new("ctrl-shift-g", ShowGit, None),
         KeyBinding::new("ctrl-shift-m", ShowProblems, None),
+        KeyBinding::new("ctrl-shift-a", ShowAi, None),
         // Language server features in the editor.
         KeyBinding::new("f12", GoToDefinition, Some("Input")),
         KeyBinding::new("ctrl-space", ShowCompletions, Some("Input")),
@@ -375,6 +402,7 @@ enum SidePanel {
     Explorer,
     Search,
     Git,
+    Ai,
 }
 
 // ---- workbench ----
@@ -404,6 +432,8 @@ pub struct Workbench {
     terminal: TerminalPanel,
     git: Entity<GitPanel>,
     lsp: LspState,
+    ai: Entity<AiPanel>,
+    ai_dialog: Option<ai::AiDialog>,
     _subscriptions: Vec<Subscription>,
 }
 
@@ -421,6 +451,7 @@ impl Workbench {
         let git_store = startup.state.clone();
         let git = cx.new(|cx| GitPanel::new(git_store, window, cx));
         let (lsp, lsp_events) = LspState::new();
+        let (ai_panel, ai_sub) = Self::new_ai_panel(startup.state.clone(), window, cx);
         let mut subscriptions = vec![
             cx.subscribe_in(
                 &search,
@@ -441,6 +472,7 @@ impl Workbench {
                 }
             }),
         ];
+        subscriptions.push(ai_sub);
         subscriptions.shrink_to_fit();
         let mut this = Self {
             docs: Vec::new(),
@@ -464,6 +496,8 @@ impl Workbench {
             terminal: TerminalPanel::new(),
             git,
             lsp,
+            ai: ai_panel,
+            ai_dialog: None,
             _subscriptions: subscriptions,
         };
         for e in [startup.settings_error, startup.state_error]
@@ -473,6 +507,7 @@ impl Workbench {
             this.flash(e);
         }
         this.start_lsp_events(lsp_events, window, cx);
+        this.configure_ai(cx);
 
         let cli_folder = startup.paths.iter().any(|p| p.is_dir());
         if this.settings.restore_session {
@@ -776,6 +811,7 @@ impl Workbench {
                 self.settings = s;
                 self.apply_settings(window, cx);
                 self.update_git_folder(cx);
+                self.configure_ai(cx);
                 self.flash("Settings applied.".into());
             }
             Err(e) => self.flash(format!("Settings not applied: {e}")),
@@ -1218,6 +1254,11 @@ impl Workbench {
     }
 
     fn focus_active(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        // An open AI dialog keeps the keyboard, so that a key typed into
+        // it can never go into a document.
+        if self.focus_ai_dialog(window, cx) {
+            return;
+        }
         match self
             .active
             .and_then(|ix| self.docs.get(ix))
@@ -1761,7 +1802,7 @@ impl Workbench {
         }
         match overlay {
             Overlay::Commands(_) => {
-                let cmds = palette::commands();
+                let cmds = palette::commands(self.settings.ai_enabled);
                 self.close_overlay(window, cx);
                 if let Some(cmd) = cmds
                     .get(row)
@@ -1823,25 +1864,32 @@ impl Workbench {
         };
         let command = match overlay {
             Overlay::Commands(_) => Command::new(&state)
-                .items(palette::commands().into_iter().map(|c| {
-                    let item = CommandItem::new().label(c.label);
-                    match c.target {
-                        Target::Workbench => item.action((c.action)()),
-                        Target::Editor(hint) => {
-                            let label = c.label;
-                            item.disabled(self.active_text().is_none())
-                                .child(move |_, cx| {
-                                    let muted = cx.theme().muted_foreground;
-                                    div()
-                                        .w_full()
-                                        .flex()
-                                        .justify_between()
-                                        .child(label)
-                                        .child(div().text_xs().text_color(muted).child(hint))
-                                })
-                        }
-                    }
-                }))
+                .items(
+                    palette::commands(self.settings.ai_enabled)
+                        .into_iter()
+                        .map(|c| {
+                            let item = CommandItem::new().label(c.label);
+                            match c.target {
+                                Target::Workbench => item.action((c.action)()),
+                                Target::Editor(hint) => {
+                                    let label = c.label;
+                                    item.disabled(self.active_text().is_none()).child(
+                                        move |_, cx| {
+                                            let muted = cx.theme().muted_foreground;
+                                            div()
+                                                .w_full()
+                                                .flex()
+                                                .justify_between()
+                                                .child(label)
+                                                .child(
+                                                    div().text_xs().text_color(muted).child(hint),
+                                                )
+                                        },
+                                    )
+                                }
+                            }
+                        }),
+                )
                 .placeholder("Type a command"),
             Overlay::Quick { items, .. } => {
                 let weak = weak.clone();
@@ -2019,14 +2067,28 @@ impl Workbench {
                         cx.notify();
                     }),
                 ),
-            );
+            )
+            .when(self.settings.ai_enabled, |d| {
+                d.child(
+                    header_tab("tab-ai", "AI".into(), SidePanel::Ai, self.side_panel).on_click(
+                        cx.listener(|this, _, window, cx| this.show_ai(&ShowAi, window, cx)),
+                    ),
+                )
+            });
         let body = match self.side_panel {
             SidePanel::Explorer => self.render_explorer(cx),
             SidePanel::Search => self.search.clone().into_any_element(),
             SidePanel::Git => self.git.clone().into_any_element(),
+            SidePanel::Ai => self.ai.clone().into_any_element(),
+        };
+        // The chat needs more room than a file list.
+        let width = if self.side_panel == SidePanel::Ai {
+            400.0
+        } else {
+            280.0
         };
         div()
-            .w(px(280.0))
+            .w(px(width))
             .flex_none()
             .flex()
             .flex_col()
@@ -2293,12 +2355,18 @@ impl Render for Workbench {
         let tabs = (!self.docs.is_empty()).then(|| self.render_tabs(cx));
         let body = self.render_body(cx);
         let overlay = self.render_overlay(cx);
+        let ai_dialog = self.render_ai_dialog(cx);
         let terminal = self.render_terminal_panel(cx);
         let theme = cx.theme();
         div()
             .id("workbench")
             .key_context("Workbench")
             .track_focus(&self.focus)
+            .on_key_down(cx.listener(|this, ev: &KeyDownEvent, window, cx| {
+                if ev.keystroke.key == "escape" && this.ai_dialog.is_some() {
+                    this.close_ai_dialog(window, cx);
+                }
+            }))
             .on_action(cx.listener(Self::open_file))
             .on_action(cx.listener(Self::open_folder))
             .on_action(cx.listener(Self::new_file))
@@ -2330,6 +2398,32 @@ impl Render for Workbench {
             .on_action(cx.listener(Self::lsp_start))
             .on_action(cx.listener(Self::lsp_stop))
             .on_action(cx.listener(Self::show_problems))
+            .on_action(cx.listener(Self::show_ai))
+            .on_action(cx.listener(Self::ai_new_chat))
+            .on_action(cx.listener(Self::ai_stop))
+            .on_action(cx.listener(Self::ai_set_key))
+            .on_action(cx.listener(Self::ai_delete_key))
+            .on_action(cx.listener(Self::ai_attach_selection))
+            .on_action(cx.listener(Self::ai_attach_file))
+            .on_action(cx.listener(Self::ai_attach_problems))
+            .on_action(cx.listener(Self::ai_attach_terminal))
+            .on_action(cx.listener(|t, _: &AiExplain, w, cx| t.ai_action("explain", w, cx)))
+            .on_action(
+                cx.listener(|t, _: &AiExplainErrors, w, cx| t.ai_action("explainError", w, cx)),
+            )
+            .on_action(cx.listener(|t, _: &AiGenerate, w, cx| t.ai_action("generate", w, cx)))
+            .on_action(cx.listener(|t, _: &AiRefactor, w, cx| t.ai_action("refactor", w, cx)))
+            .on_action(cx.listener(|t, _: &AiOptimise, w, cx| t.ai_action("optimise", w, cx)))
+            .on_action(cx.listener(|t, _: &AiDocument, w, cx| t.ai_action("document", w, cx)))
+            .on_action(cx.listener(|t, _: &AiComments, w, cx| t.ai_action("comments", w, cx)))
+            .on_action(cx.listener(|t, _: &AiTests, w, cx| t.ai_action("tests", w, cx)))
+            .on_action(cx.listener(|t, _: &AiSummarise, w, cx| t.ai_action("summarise", w, cx)))
+            .on_action(cx.listener(|t, _: &AiTranslate, w, cx| t.ai_action("translate", w, cx)))
+            .on_action(cx.listener(|t, _: &AiTerminalOutput, w, cx| t.ai_action("terminal", w, cx)))
+            .on_action(cx.listener(|t, _: &AiLogs, w, cx| t.ai_action("logs", w, cx)))
+            .on_action(cx.listener(|t, _: &AiConfig, w, cx| t.ai_action("config", w, cx)))
+            .on_action(cx.listener(|t, _: &AiRegex, w, cx| t.ai_action("regex", w, cx)))
+            .on_action(cx.listener(|t, _: &AiMermaid, w, cx| t.ai_action("mermaid", w, cx)))
             .on_action(cx.listener(|this, _: &GitCommit, window, cx| this.git_commit(window, cx)))
             .on_action(
                 cx.listener(|this, _: &GitRefresh, _, cx| {
@@ -2375,6 +2469,7 @@ impl Render for Workbench {
                     .child(div().flex_none().whitespace_nowrap().child(right)),
             )
             .children(overlay)
+            .children(ai_dialog)
     }
 }
 

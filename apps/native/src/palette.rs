@@ -43,8 +43,9 @@ macro_rules! cmd {
     };
 }
 
-pub fn commands() -> Vec<Cmd> {
-    vec![
+/// The palette's commands. AI commands only when the assistant is on.
+pub fn commands(ai: bool) -> Vec<Cmd> {
+    let mut all = vec![
         cmd!("File: New File", NewFile),
         cmd!("File: Open File…", OpenFile),
         cmd!("File: Open Folder…", OpenFolder),
@@ -78,6 +79,30 @@ pub fn commands() -> Vec<Cmd> {
         cmd!("Git: Pull", GitPull),
         cmd!("Git: Push", GitPush),
         cmd!("Git: Switch Branch…", GitSwitchBranch),
+        cmd!("AI: Show Assistant", ShowAi),
+        cmd!("AI: New Chat", AiNewChat),
+        cmd!("AI: Stop", AiStop),
+        cmd!("AI: Set API Key…", AiSetKey),
+        cmd!("AI: Delete API Key", AiDeleteKey),
+        cmd!("AI: Attach Selection", AiAttachSelection),
+        cmd!("AI: Attach File", AiAttachFile),
+        cmd!("AI: Attach Problems", AiAttachProblems),
+        cmd!("AI: Attach Terminal Output", AiAttachTerminal),
+        cmd!("AI: Explain Code", AiExplain),
+        cmd!("AI: Explain Errors", AiExplainErrors),
+        cmd!("AI: Generate Code", AiGenerate),
+        cmd!("AI: Refactor", AiRefactor),
+        cmd!("AI: Optimise", AiOptimise),
+        cmd!("AI: Generate Documentation", AiDocument),
+        cmd!("AI: Add Comments", AiComments),
+        cmd!("AI: Write Unit Tests", AiTests),
+        cmd!("AI: Summarise Document", AiSummarise),
+        cmd!("AI: Translate Code", AiTranslate),
+        cmd!("AI: Explain Terminal Output", AiTerminalOutput),
+        cmd!("AI: Analyse Logs", AiLogs),
+        cmd!("AI: Explain Configuration", AiConfig),
+        cmd!("AI: Generate Regular Expression", AiRegex),
+        cmd!("AI: Create Mermaid Diagram", AiMermaid),
         cmd!("Language Server: Start", LspStart),
         cmd!("Language Server: Stop All", LspStop),
         cmd!("Problems: Show", ShowProblems),
@@ -85,7 +110,11 @@ pub fn commands() -> Vec<Cmd> {
         cmd!("Show Hover", ShowHover, editor "Ctrl+K Ctrl+I"),
         cmd!("Trigger Suggest", ShowCompletions, editor "Ctrl+Space"),
         cmd!("Quit", Quit),
-    ]
+    ];
+    if !ai {
+        all.retain(|c| !c.label.starts_with("AI:"));
+    }
+    all
 }
 
 /// One row of quick open.
@@ -246,7 +275,13 @@ mod tests {
 
     #[test]
     fn every_command_has_a_label() {
-        let cmds = commands();
+        assert!(commands(false).len() < commands(true).len());
+        // Every AI action is in the palette under its title.
+        for a in crate::ai::ACTIONS {
+            let label = format!("AI: {}", a.title);
+            assert!(commands(true).iter().any(|c| c.label == label), "{label}");
+        }
+        let cmds = commands(true);
         let mut labels: Vec<_> = cmds.iter().map(|c| c.label).collect();
         labels.sort();
         labels.dedup();

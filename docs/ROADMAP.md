@@ -37,7 +37,7 @@ The Tauri app stays as it is until the native app reaches parity.
 | N1 | Core editor: open/edit/save with encodings, line endings and conflict checks; tabs; explorer; status bar; unsaved-changes prompts; large-file viewer; command-line open; `SARAS_PERF` | **Done** (Linux tested) |
 | N2 | Session restore and hot exit (with crash backups), settings file applied live, light/dark/system theme, find and replace in a file, folder search, command palette, quick open with recent files, go to line | **Done** (Linux tested) |
 | N3 | Terminal panel (PTY plus VT emulation), Git panel (stage, commit, diff, branches, fetch/pull/push, trust check), language servers (diagnostics, Problems list, completion, hover, Go to Definition) | **Done** (Linux tested) |
-| N4 | AI assistant (existing `saras-ai` and `saras-secrets` crates) | Planned |
+| N4 | AI assistant: providers from the settings (OpenAI, Anthropic, Gemini, Ollama, OpenAI-compatible), keys in the OS credential store, consent per address, context chips with preview (selection, file, problems, terminal), 15 actions, streaming with Stop, reviewed apply with Undo and Revert | **Done** (Linux tested) |
 | N5 | Native Markdown preview, native Mermaid subset (flowchart, sequence) and native whiteboard, from shared Rust crates (ADR 0007) | Planned |
 | N6 | Parity check, Windows testing, packaging; remove the Tauri desktop shell (the React packages stay for the web client) | Planned |
 
@@ -49,6 +49,23 @@ The Tauri app stays as it is until the native app reaches parity.
 | S2 | Links: one note or a selected set, edit or view, PIN or password, expiry, stop, many links per note, bulk make/change/stop | Planned |
 | S3 | Web client from the existing React and CodeMirror code: live editing, guest names and cursors, search in a linked set, comments, diagrams and whiteboards through WebAssembly, owner-only AI (off by default) | Planned |
 | S4 | GPUI desktop sync client: mark a folder as shared, background sync, live collaboration in the editor, link management | Planned |
+
+### Known limitations of N4
+
+- Answers are shown as plain text with code blocks; Markdown is not
+  rendered (headings, lists and links show as typed). Code blocks are not
+  syntax-highlighted.
+- A review applies a whole code block. There is no per-change accept or
+  reject, and the proposed text cannot be edited in the review.
+- Conversations are kept in memory only; quitting or New Chat ends them.
+- No workspace context (attaching several files of the folder), and no
+  "insert at cursor" or "new file from block".
+- Providers are added by editing `aiProviders` in the settings file; there
+  is no provider form or model list yet.
+- Tested against a local OpenAI-style test server (streaming, Stop,
+  consent, key) only. The system credential store was not available in
+  the test container, so keys were tested in the session-only fallback;
+  the store itself is covered by `saras-secrets` tests.
 
 ### Known limitations of N3
 
