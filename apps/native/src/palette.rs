@@ -47,6 +47,7 @@ macro_rules! cmd {
 pub fn commands(ai: bool) -> Vec<Cmd> {
     let mut all = vec![
         cmd!("File: New File", NewFile),
+        cmd!("File: New Board", NewBoard),
         cmd!("File: Open File…", OpenFile),
         cmd!("File: Open Folder…", OpenFolder),
         cmd!("File: Save", Save),
@@ -64,6 +65,11 @@ pub fn commands(ai: bool) -> Vec<Cmd> {
         cmd!("View: Toggle Word Wrap", ToggleSoftWrap),
         cmd!("View: Toggle Whitespace", ToggleWhitespace),
         cmd!("View: Toggle Line Numbers", ToggleLineNumbers),
+        cmd!("Markdown: Toggle Preview", TogglePreview),
+        cmd!("Diagram: Export SVG…", ExportDiagram),
+        cmd!("Board: Show Board / Text", ToggleBoardSource),
+        cmd!("Board: Insert Mermaid from Clipboard", BoardInsertMermaid),
+        cmd!("Board: Zoom to Fit", BoardZoomFit),
         cmd!("Preferences: Open Settings", OpenSettings),
         cmd!("Preferences: Dark Theme", ThemeDark),
         cmd!("Preferences: Light Theme", ThemeLight),

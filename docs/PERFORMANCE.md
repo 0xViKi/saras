@@ -312,6 +312,36 @@ credential-store client.
 - Building the request copies the attached text once; context items are
   limited to 2 MiB each and the request to 8 MiB (by `saras-ai`).
 
+### Native app, fifth milestone (N5)
+
+N5 added the Markdown preview, native Mermaid and the whiteboard. None of
+it runs at start-up: a preview starts when it is opened, and a board is
+read when its tab is first shown. Same machine as N4, N4 and N5 builds
+side by side (5 runs each, no window manager, warm cache, PSS after 2 s):
+
+| File | N5 | N4 (same machine) |
+|---|---|---|
+| 1 KB | 107 ms, 138 MB | 126 ms, 134 MB |
+| 10 MB | 139 ms, 171 MB | 162 ms, 168 MB |
+| 100 MB | 117 ms, 137 MB | 135 ms, 134 MB |
+
+The open times are within the run-to-run range (95–203 ms); memory is
+about 3 MB higher. The binary grew by about 1 MB (unstripped).
+
+- The preview parses on a background thread 150 ms after typing pauses.
+  A 1 MB Markdown file with 5,617 Mermaid blocks parsed and laid out in
+  106 ms (release build); a normal note takes well under 1 ms. The preview
+  is a virtual list, so only blocks on screen are built.
+- A board opens in the same time as a text file of its size (a 700 KB
+  board with 5,000 shapes: first paint at 140 ms). Only shapes in the view
+  are drawn, ellipses use as many segments as their size on screen needs,
+  and text too small to read is skipped. A full redraw with all 5,000
+  shapes on screen cost about 120 ms of CPU on the software renderer
+  (about 30 ms at 100 % zoom); idle cost is near zero. Tessellation is not
+  cached yet.
+- A board edit writes the board's JSON into the tab's text once per
+  finished gesture (not on every mouse move).
+
 ### Diagrams (Phase 4)
 
 Debug app in the real webview, single runs, wall clock over WebDriver

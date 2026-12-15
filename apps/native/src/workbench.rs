@@ -34,9 +34,11 @@ mod git;
 mod lsp;
 pub use git::BranchItem;
 mod terminal;
+mod views;
 use lsp::LspState;
 use saras_terminal::TerminalManager;
 use terminal::TerminalPanel;
+use views::DocView;
 
 actions!(
     saras,
@@ -100,7 +102,13 @@ actions!(
         AiLogs,
         AiConfig,
         AiRegex,
-        AiMermaid
+        AiMermaid,
+        TogglePreview,
+        ExportDiagram,
+        NewBoard,
+        ToggleBoardSource,
+        BoardInsertMermaid,
+        BoardZoomFit
     ]
 );
 
@@ -134,6 +142,9 @@ pub fn bind_keys(cx: &mut App) {
         KeyBinding::new("ctrl-shift-g", ShowGit, None),
         KeyBinding::new("ctrl-shift-m", ShowProblems, None),
         KeyBinding::new("ctrl-shift-a", ShowAi, None),
+        KeyBinding::new("ctrl-shift-v", TogglePreview, NOT_TERMINAL),
+        KeyBinding::new("ctrl-k v", TogglePreview, NOT_TERMINAL),
+        KeyBinding::new("ctrl-shift-b", ToggleBoardSource, NOT_TERMINAL),
         // Language server features in the editor.
         KeyBinding::new("f12", GoToDefinition, Some("Input")),
         KeyBinding::new("ctrl-space", ShowCompletions, Some("Input")),
@@ -230,6 +241,10 @@ struct TextDoc {
     backup_task: Option<Task<()>>,
     /// The language server that knows this document.
     lsp: Option<lsp::Attached>,
+    /// Preview beside the text, or a board in its place.
+    view: Option<DocView>,
+    /// Whether the tab was checked for a board (done once, when shown).
+    view_checked: bool,
     _changes: Subscription,
 }
 
@@ -941,6 +956,7 @@ impl Workbench {
             t.editor
                 .update(cx, |e, cx| e.set_value(content, window, cx));
             t.saved = fingerprint(t.editor.read(cx).text());
+            self.reload_view(ix, cx);
         }
     }
 
@@ -1095,6 +1111,8 @@ impl Workbench {
             backed_up: false,
             backup_task: None,
             lsp: None,
+            view: None,
+            view_checked: false,
             _changes: changes,
         }
     }
@@ -1246,6 +1264,7 @@ impl Workbench {
             self.docs[ix].body = self.load_body(&path, line, column, window, cx);
         }
         self.active = Some(ix);
+        self.ensure_view(ix, window, cx);
         self.attach(ix, window, cx);
         self.focus_active(window, cx);
         self.update_title(window, cx);
@@ -1264,10 +1283,13 @@ impl Workbench {
             .and_then(|ix| self.docs.get(ix))
             .map(|d| &d.body)
         {
-            Some(Body::Text(t)) => {
-                let editor = t.editor.clone();
-                editor.update(cx, |e, cx| e.focus(window, cx));
-            }
+            Some(Body::Text(t)) => match self.board_focus(t, cx) {
+                Some(focus) => window.focus(&focus, cx),
+                None => {
+                    let editor = t.editor.clone();
+                    editor.update(cx, |e, cx| e.focus(window, cx));
+                }
+            },
             Some(Body::Large(v)) => {
                 let focus = v.read(cx).focus.clone();
                 window.focus(&focus, cx);
@@ -1424,7 +1446,8 @@ impl Workbench {
                 let suggested = current
                     .as_ref()
                     .and_then(|p| p.file_name())
-                    .map(|n| n.to_string_lossy().into_owned());
+                    .map(|n| n.to_string_lossy().into_owned())
+                    .or_else(|| self.untitled_name(ix));
                 let picked = cx.prompt_for_new_path(&dir, suggested.as_deref());
                 cx.spawn_in(window, async move |this, cx| {
                     let Some(path) = dialog_result(picked.await, &this, cx) else {
@@ -2177,21 +2200,12 @@ impl Workbench {
 
     fn render_body(&mut self, cx: &mut Context<Self>) -> AnyElement {
         let muted = cx.theme().muted_foreground;
-        let font_size = px(self.settings.font_size);
         match self
             .active
             .and_then(|ix| self.docs.get(ix))
             .map(|d| &d.body)
         {
-            Some(Body::Text(t)) => Editor::new(&t.editor)
-                .bordered(false)
-                // Saving a file decoded with replacement characters would
-                // not reproduce its bytes, and an unwritable file can't be
-                // saved at all, so neither accepts edits.
-                .readonly(t.format.lossy || t.format.read_only)
-                .text_size(font_size)
-                .h_full()
-                .into_any_element(),
+            Some(Body::Text(t)) => self.render_text_body(t),
             Some(Body::Large(v)) => v.clone().into_any_element(),
             Some(Body::Diff(v, _)) => v.clone().into_any_element(),
             Some(Body::Error(e)) => div()
@@ -2229,6 +2243,9 @@ impl Workbench {
             .and_then(|ix| self.docs.get(ix))
             .map(|d| &d.body)
         {
+            Some(Body::Text(t)) if self.board_status(t, cx).is_some() => {
+                self.board_status(t, cx).unwrap_or_default()
+            }
             Some(Body::Text(t)) => {
                 let pos = t.editor.read(cx).cursor_position();
                 let mut parts = vec![
@@ -2399,6 +2416,12 @@ impl Render for Workbench {
             .on_action(cx.listener(Self::lsp_stop))
             .on_action(cx.listener(Self::show_problems))
             .on_action(cx.listener(Self::show_ai))
+            .on_action(cx.listener(Self::toggle_preview))
+            .on_action(cx.listener(Self::export_diagram))
+            .on_action(cx.listener(Self::new_board))
+            .on_action(cx.listener(Self::toggle_board_source))
+            .on_action(cx.listener(Self::board_insert_mermaid))
+            .on_action(cx.listener(Self::board_zoom_fit))
             .on_action(cx.listener(Self::ai_new_chat))
             .on_action(cx.listener(Self::ai_stop))
             .on_action(cx.listener(Self::ai_set_key))

@@ -349,6 +349,20 @@ search results, and restores the tabs of the last session.
 - `terminalShell`, `terminalShellArgs`, `gitPath`, `lspServers` and
   `lspAutoStart` are in the user's own settings file; there are no
   per-folder settings, so opening a folder can never choose a program.
+- **Markdown preview, diagrams and boards.** Drawn natively; there is no
+  webview and no script engine. A preview never fetches anything: images
+  are not loaded (their alt text is shown), links are shown but not
+  followed, and raw HTML is shown as text. Mermaid `click`, `href` and
+  callback lines are ignored, and exported SVG files have no scripts or
+  links; their text is escaped. Diagram sources over 256 KB are refused,
+  and node, edge and participant counts are capped, so a hostile diagram
+  can't make the layout run for long.
+- Board files are checked before use: the type and version, every number
+  (finite and within ±1,000,000), sizes, at most 20,000 elements, 10,000
+  points per line, 500,000 points in all, 10,000 characters of text, and
+  32 MB per file. A board that fails is shown as its JSON text with the
+  reason; nothing is half loaded. Board edits go into the tab's text, so
+  saves use the same atomic write and conflict check as other files.
 - The `SARAS_PERF` log has the same format and rules as the Tauri app's:
   timings only, never paths or contents.
 

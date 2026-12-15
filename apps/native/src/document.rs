@@ -138,7 +138,7 @@ pub fn language_for(path: &Path) -> &'static str {
         "js" | "mjs" | "cjs" | "jsx" => "javascript",
         "ts" | "mts" | "cts" => "typescript",
         "tsx" => "tsx",
-        "json" | "jsonc" | "json5" | "excalidraw" => "json",
+        "json" | "jsonc" | "json5" | "excalidraw" | "sboard" => "json",
         "py" | "pyi" => "python",
         "go" => "go",
         "c" | "h" => "c",

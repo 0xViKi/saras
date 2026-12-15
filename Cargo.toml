@@ -13,6 +13,8 @@ members = [
     "crates/tools",
     "crates/secrets",
     "crates/ai",
+    "crates/diagram",
+    "crates/board",
     "apps/desktop/src-tauri",
 ]
 # Experiments with their own toolchain and dependencies.
@@ -38,6 +40,8 @@ saras-lsp = { path = "crates/lsp" }
 saras-tools = { path = "crates/tools" }
 saras-secrets = { path = "crates/secrets" }
 saras-ai = { path = "crates/ai" }
+saras-diagram = { path = "crates/diagram" }
+saras-board = { path = "crates/board" }
 
 serde = { version = "1.0", features = ["derive"] }
 serde_json = "1.0"

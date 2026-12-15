@@ -1,0 +1,14 @@
+[package]
+name = "saras-board"
+description = "Whiteboard model and file format (.sboard): shapes, arrows, text and free drawing, with editing operations and undo. Builds for WebAssembly."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+serde.workspace = true
+serde_json.workspace = true
+saras-diagram.workspace = true
+
+[lints]
+workspace = true

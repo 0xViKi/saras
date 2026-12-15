@@ -38,7 +38,7 @@ The Tauri app stays as it is until the native app reaches parity.
 | N2 | Session restore and hot exit (with crash backups), settings file applied live, light/dark/system theme, find and replace in a file, folder search, command palette, quick open with recent files, go to line | **Done** (Linux tested) |
 | N3 | Terminal panel (PTY plus VT emulation), Git panel (stage, commit, diff, branches, fetch/pull/push, trust check), language servers (diagnostics, Problems list, completion, hover, Go to Definition) | **Done** (Linux tested) |
 | N4 | AI assistant: providers from the settings (OpenAI, Anthropic, Gemini, Ollama, OpenAI-compatible), keys in the OS credential store, consent per address, context chips with preview (selection, file, problems, terminal), 15 actions, streaming with Stop, reviewed apply with Undo and Revert | **Done** (Linux tested) |
-| N5 | Native Markdown preview, native Mermaid subset (flowchart, sequence) and native whiteboard, from shared Rust crates (ADR 0007) | Planned |
+| N5 | Markdown preview beside the editor (live, with Mermaid blocks drawn), Mermaid flowcharts and sequence diagrams drawn natively (`saras-diagram`) with SVG export, and a whiteboard for `.sboard` files (`saras-board`): shapes, arrows, text, free drawing, colours, undo, Mermaid to board; both crates build for WebAssembly (ADR 0007) | **Done** (Linux tested) |
 | N6 | Parity check, Windows testing, packaging; remove the Tauri desktop shell (the React packages stay for the web client) | Planned |
 
 ## Sharing and sync (ADR 0008)
@@ -49,6 +49,34 @@ The Tauri app stays as it is until the native app reaches parity.
 | S2 | Links: one note or a selected set, edit or view, PIN or password, expiry, stop, many links per note, bulk make/change/stop | Planned |
 | S3 | Web client from the existing React and CodeMirror code: live editing, guest names and cursors, search in a linked set, comments, diagrams and whiteboards through WebAssembly, owner-only AI (off by default) | Planned |
 | S4 | GPUI desktop sync client: mark a folder as shared, background sync, live collaboration in the editor, link management | Planned |
+
+### Known limitations of N5
+
+- Mermaid: only flowcharts (`flowchart`, `graph`) and sequence diagrams
+  are drawn. Other types show their source and a message. Styles
+  (`style`, `classDef`, `linkStyle`), icons, Markdown in labels and
+  `click` links are ignored. The layout is close to Mermaid's but not the
+  same; very dense graphs can have crossing edges.
+- Text in diagrams is measured with a fixed table of character widths, so
+  labels in fonts with unusual widths can be a little off centre. CJK and
+  emoji are measured as wide characters.
+- Markdown preview: CommonMark plus tables, task lists and strikethrough.
+  Images are never loaded (their alt text is shown), links are shown but
+  not followed, raw HTML is shown as text, and footnotes show only their
+  marker. The preview does not scroll with the editor. Italic text needs
+  an italic font on the system.
+- Export SVG uses the save dialog, which on Linux needs the XDG desktop
+  portal (not available in the test container, so the dialog path was not
+  tested there; the writer is the same as Save).
+- Whiteboard: no rotation, grouping, copy and paste between boards,
+  images, connectors that follow shapes, or multi-line text from the text
+  field (Enter ends the text; the JSON text view takes `\n`). Labels of a
+  Mermaid diagram added to a board are separate text elements. Undo
+  history starts again when the tab is reopened or the JSON text is edited.
+- Drawing is not cached: each redraw tessellates every visible shape. With
+  5,000 shapes all on screen a redraw cost about 120 ms of CPU on the
+  software renderer of the test machine (about 30 ms at 100 % zoom).
+  Not measured on a GPU.
 
 ### Known limitations of N4
 

@@ -68,6 +68,22 @@ Without a window manager (for example a bare Xvfb), GPUI windows are never
 active, and the editor then draws no cursor or selection. Run a small
 window manager such as openbox when checking those by screenshot.
 
+The shared diagram and board crates are in the main workspace and also
+build for WebAssembly (the web client will use them). Check both after a
+change:
+
+```bash
+cargo test -p saras-diagram -p saras-board
+rustup target add wasm32-unknown-unknown
+cargo check --target wasm32-unknown-unknown -p saras-diagram -p saras-board
+```
+
+`cargo run -p saras-diagram --example to_svg < diagram.mmd > out.svg`
+draws a Mermaid file as SVG, which is handy for checking a layout change.
+The native app's Markdown parse speed test is
+`cargo test --release -- --ignored --nocapture markdown_speed` (in
+`apps/native`).
+
 To try the language-server support, install any server on PATH (for
 example `pyright-langserver` with `npm install -g pyright`), open a folder
 with a matching file, and run "Language Server: Start" from the command
