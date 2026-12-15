@@ -1,5 +1,20 @@
 # Roadmap and current limitations
 
+## Product direction
+
+Saras is a notepad on steroids: a fast editor for plain files on disk,
+with developer tools added on top. It is not a hierarchical notes app in
+the style of CherryTree. Concretely:
+
+- The unit is an ordinary file on disk, in its own encoding and line
+  endings. There is no notes database, node tree or proprietary format
+  that files must be imported into.
+- Opening a file must stay at least as fast as the lightweight editors
+  (Notepad, Notepad++, Mousepad, gedit). Every feature is measured
+  against that, and features that would slow start-up load only when used.
+- Folders are opened as they are on disk; the explorer shows the real
+  directory tree.
+
 ## Phases
 
 | Phase | Scope | Status |
