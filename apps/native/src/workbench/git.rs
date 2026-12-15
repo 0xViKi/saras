@@ -171,6 +171,7 @@ impl Workbench {
                     path: None,
                     untitled: 0,
                     body: Body::Diff(view, path.clone()),
+                    pinned: false,
                 };
                 let ix = match existing {
                     Some(ix) => {

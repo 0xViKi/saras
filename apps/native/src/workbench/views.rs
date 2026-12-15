@@ -174,6 +174,7 @@ impl Workbench {
             path: None,
             untitled,
             body: Body::Text(text),
+            pinned: false,
         });
         let ix = self.docs.len() - 1;
         if let Body::Text(t) = &mut self.docs[ix].body {

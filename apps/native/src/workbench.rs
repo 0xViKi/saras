@@ -33,6 +33,7 @@ mod ai;
 mod git;
 mod lsp;
 pub use git::BranchItem;
+mod files;
 mod terminal;
 mod views;
 use lsp::LspState;
@@ -108,7 +109,20 @@ actions!(
         NewBoard,
         ToggleBoardSource,
         BoardInsertMermaid,
-        BoardZoomFit
+        BoardZoomFit,
+        ExplorerNewFile,
+        ExplorerNewFolder,
+        ExplorerRename,
+        ExplorerDelete,
+        ExplorerCopyPath,
+        ExplorerCopyRelativePath,
+        RevealActiveFile,
+        TabClose,
+        TabCloseOthers,
+        TabCloseRight,
+        TabCloseSaved,
+        TabPin,
+        ReopenClosedTab
     ]
 );
 
@@ -145,6 +159,10 @@ pub fn bind_keys(cx: &mut App) {
         KeyBinding::new("ctrl-shift-v", TogglePreview, NOT_TERMINAL),
         KeyBinding::new("ctrl-k v", TogglePreview, NOT_TERMINAL),
         KeyBinding::new("ctrl-shift-b", ToggleBoardSource, NOT_TERMINAL),
+        KeyBinding::new("ctrl-shift-t", ReopenClosedTab, NOT_TERMINAL),
+        KeyBinding::new("ctrl-k shift-enter", TabPin, NOT_TERMINAL),
+        KeyBinding::new("f2", ExplorerRename, Some("Explorer")),
+        KeyBinding::new("delete", ExplorerDelete, Some("Explorer")),
         // Language server features in the editor.
         KeyBinding::new("f12", GoToDefinition, Some("Input")),
         KeyBinding::new("ctrl-space", ShowCompletions, Some("Input")),
@@ -245,9 +263,24 @@ struct TextDoc {
     view: Option<DocView>,
     /// Whether the tab was checked for a board (done once, when shown).
     view_checked: bool,
+    /// How the file on disk compares with what was read or saved.
+    disk_state: DiskState,
+    /// Pending auto save, started by an edit.
+    auto_save_task: Option<Task<()>>,
     _changes: Subscription,
 }
 
+#[derive(Clone, Copy, PartialEq, Eq, Debug, Default)]
+enum DiskState {
+    #[default]
+    Same,
+    /// Changed by another program while this copy has unsaved changes.
+    Changed,
+    Deleted,
+}
+
+// Few docs are open at once, so the size of the text variant does not matter.
+#[allow(clippy::large_enum_variant)]
 enum Body {
     Text(TextDoc),
     Large(Entity<LargeView>),
@@ -266,6 +299,8 @@ struct Doc {
     path: Option<PathBuf>,
     untitled: usize,
     body: Body,
+    /// Pinned tabs stay first and survive "Close Others".
+    pinned: bool,
 }
 
 impl Doc {
@@ -310,12 +345,18 @@ struct Row {
 struct Explorer {
     root: PathBuf,
     rows: Vec<Row>,
+    /// The row file operations act on.
+    selected: Option<PathBuf>,
 }
 
 impl Explorer {
     fn open(root: PathBuf) -> Result<Self, String> {
         let rows = list(&root, 0)?;
-        Ok(Self { root, rows })
+        Ok(Self {
+            root,
+            rows,
+            selected: None,
+        })
     }
 
     fn toggle(&mut self, ix: usize) -> Result<(), String> {
@@ -449,6 +490,14 @@ pub struct Workbench {
     lsp: LspState,
     ai: Entity<AiPanel>,
     ai_dialog: Option<ai::AiDialog>,
+    name_dialog: Option<files::NameDialog>,
+    watcher: Option<saras_workspace::WorkspaceWatcher>,
+    _watch_task: Option<Task<()>>,
+    /// Files of closed tabs, newest last.
+    closed: Vec<PathBuf>,
+    /// The tab whose right-click menu is open.
+    menu_tab: Option<usize>,
+    explorer_focus: FocusHandle,
     _subscriptions: Vec<Subscription>,
 }
 
@@ -480,6 +529,13 @@ impl Workbench {
             }),
             cx.subscribe_in(&git, window, |this, _, ev: &GitEvent, window, cx| {
                 this.on_git_event(ev, window, cx)
+            }),
+            cx.observe_window_activation(window, |this, window, cx| {
+                if window.is_window_active() {
+                    this.check_docs(None, window, cx);
+                } else {
+                    this.auto_save_all(window, cx);
+                }
             }),
             cx.observe_window_appearance(window, |this, window, cx| {
                 if this.settings.theme == ThemeChoice::System {
@@ -513,6 +569,12 @@ impl Workbench {
             lsp,
             ai: ai_panel,
             ai_dialog: None,
+            name_dialog: None,
+            watcher: None,
+            _watch_task: None,
+            closed: Vec::new(),
+            menu_tab: None,
+            explorer_focus: cx.focus_handle(),
             _subscriptions: subscriptions,
         };
         for e in [startup.settings_error, startup.state_error]
@@ -625,6 +687,7 @@ impl Workbench {
                 path: tab.path,
                 untitled: tab.untitled,
                 body,
+                pinned: tab.pinned,
             });
         }
         self.active = active.or(if self.docs.is_empty() { None } else { Some(0) });
@@ -640,7 +703,7 @@ impl Workbench {
         let mut tabs = Vec::new();
         let mut active = None;
         for (ix, doc) in self.docs.iter().enumerate() {
-            let tab = match &doc.body {
+            let mut tab = match &doc.body {
                 Body::Text(t) => {
                     if doc.path.is_none() && !t.dirty {
                         continue;
@@ -652,6 +715,7 @@ impl Workbench {
                         recovery: (t.dirty && t.backed_up).then(|| t.recovery_id.clone()),
                         line: pos.line,
                         column: pos.character,
+                        pinned: false,
                     }
                 }
                 Body::Pending { line, column } => TabState {
@@ -666,6 +730,7 @@ impl Workbench {
                 },
                 Body::Error(_) | Body::Diff(..) => continue,
             };
+            tab.pinned = doc.pinned;
             if self.active == Some(ix) {
                 active = Some(tabs.len());
             }
@@ -956,6 +1021,7 @@ impl Workbench {
             t.editor
                 .update(cx, |e, cx| e.set_value(content, window, cx));
             t.saved = fingerprint(t.editor.read(cx).text());
+            t.disk_state = DiskState::Same;
             self.reload_view(ix, cx);
         }
     }
@@ -1062,6 +1128,7 @@ impl Workbench {
             path: Some(path.to_path_buf()),
             untitled: 0,
             body,
+            pinned: false,
         });
         self.activate(self.docs.len() - 1, window, cx);
         true
@@ -1113,6 +1180,8 @@ impl Workbench {
             lsp: None,
             view: None,
             view_checked: false,
+            disk_state: DiskState::Same,
+            auto_save_task: None,
             _changes: changes,
         }
     }
@@ -1147,6 +1216,7 @@ impl Workbench {
             self.persist_session(cx);
         }
         self.lsp_edited(ix, cx);
+        self.schedule_auto_save(ix, window, cx);
         self.update_title(window, cx);
         cx.notify();
     }
@@ -1249,6 +1319,7 @@ impl Workbench {
             path: None,
             untitled,
             body: Body::Text(text),
+            pinned: false,
         });
         self.activate(self.docs.len() - 1, window, cx);
     }
@@ -1263,6 +1334,9 @@ impl Workbench {
             let path = self.docs[ix].path.clone().unwrap_or_default();
             self.docs[ix].body = self.load_body(&path, line, column, window, cx);
         }
+        if let Some(prev) = self.active.filter(|&a| a != ix) {
+            self.auto_save_on_leave(prev, window, cx);
+        }
         self.active = Some(ix);
         self.ensure_view(ix, window, cx);
         self.attach(ix, window, cx);
@@ -1275,7 +1349,7 @@ impl Workbench {
     fn focus_active(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         // An open AI dialog keeps the keyboard, so that a key typed into
         // it can never go into a document.
-        if self.focus_ai_dialog(window, cx) {
+        if self.focus_ai_dialog(window, cx) || self.focus_name_dialog(window, cx) {
             return;
         }
         match self
@@ -1364,6 +1438,7 @@ impl Workbench {
         }
         self.discard_backup(ix);
         self.detach(ix, cx);
+        self.remember_closed(ix);
         self.docs.remove(ix);
         self.active = match self.active {
             _ if self.docs.is_empty() => None,
@@ -1494,6 +1569,7 @@ impl Workbench {
                     t.stamp = Some(stamp);
                     t.saved = fingerprint(&text);
                     t.dirty = false;
+                    t.disk_state = DiskState::Same;
                     if renamed {
                         let language = document::language_for(path);
                         t.language = language;
@@ -1509,7 +1585,9 @@ impl Workbench {
                     self.lsp_saved(ix, cx);
                 }
                 self.state.touch_recent(path, RecentKind::File);
-                self.flash(format!("Saved {}", path.display()));
+                if !matches!(after, AfterSave::Auto) {
+                    self.flash(format!("Saved {}", path.display()));
+                }
                 self.git.update(cx, |g, cx| g.refresh(cx));
                 self.update_title(window, cx);
                 self.persist_session(cx);
@@ -1521,6 +1599,20 @@ impl Workbench {
                 } else if matches!(after, AfterSave::CloseWindow) {
                     self.continue_closing(window, cx);
                 }
+                cx.notify();
+            }
+            Err(SaveError::Conflict) if matches!(after, AfterSave::Auto) => {
+                self.flash(format!(
+                    "Auto save skipped: {} changed on disk. Save to choose what to keep.",
+                    self.docs[ix].title()
+                ));
+                if let Body::Text(t) = &mut self.docs[ix].body {
+                    t.disk_state = DiskState::Changed;
+                }
+                cx.notify();
+            }
+            Err(SaveError::Other(e)) if matches!(after, AfterSave::Auto) => {
+                self.flash(format!("Auto save failed for {}: {e}", path.display()));
                 cx.notify();
             }
             Err(SaveError::Conflict) => {
@@ -2015,14 +2107,16 @@ impl Workbench {
         let Some(row) = explorer.rows.get(ix) else {
             return;
         };
-        if row.is_dir {
+        let (path, is_dir) = (row.path.clone(), row.is_dir);
+        explorer.selected = Some(path.clone());
+        if is_dir {
             if let Err(e) = explorer.toggle(ix) {
                 self.flash(e);
             }
+            window.focus(&self.explorer_focus, cx);
             self.persist_session(cx);
             cx.notify();
         } else {
-            let path = row.path.clone();
             self.open_path(&path, window, cx);
         }
     }
@@ -2126,19 +2220,23 @@ impl Workbench {
 
     fn render_explorer(&mut self, cx: &mut Context<Self>) -> AnyElement {
         let theme = cx.theme();
-        let (muted, hover) = (theme.muted_foreground, theme.list_hover);
+        let (muted, hover, selection) =
+            (theme.muted_foreground, theme.list_hover, theme.list_active);
         let Some(explorer) = &self.explorer else {
             return div()
                 .p_3()
                 .text_color(muted)
-                .child("No folder open.\nCtrl+K Ctrl+O opens one.")
+                .child("No folder open.\nCtrl+K Ctrl+O opens one.\nOr drop a folder on the window.")
                 .into_any_element();
         };
-        uniform_list(
+        let root = explorer.root.clone();
+        let list = uniform_list(
             "explorer",
             explorer.rows.len(),
             cx.processor(move |this, range: std::ops::Range<usize>, _window, cx| {
-                let rows = &this.explorer.as_ref().unwrap().rows;
+                let explorer = this.explorer.as_ref().unwrap();
+                let rows = &explorer.rows;
+                let selected = explorer.selected.clone();
                 range
                     .filter_map(|ix| rows.get(ix).map(|r| (ix, r)))
                     .map(|(ix, r)| {
@@ -2147,6 +2245,11 @@ impl Workbench {
                             (true, false) => "▸ ",
                             _ => "  ",
                         };
+                        let drag = files::DraggedPath {
+                            path: r.path.clone(),
+                            name: r.name.clone(),
+                        };
+                        let dir = r.is_dir.then(|| r.path.clone());
                         div()
                             .id(ix)
                             .h(px(22.0))
@@ -2156,46 +2259,103 @@ impl Workbench {
                             .whitespace_nowrap()
                             .overflow_hidden()
                             .when(r.hidden, |d| d.text_color(muted))
+                            .when(selected.as_ref() == Some(&r.path), |d| d.bg(selection))
                             .hover(move |s| s.bg(hover))
+                            .on_mouse_down(
+                                MouseButton::Right,
+                                cx.listener(move |this, _, _, cx| this.explorer_select(ix, cx)),
+                            )
                             .on_click(cx.listener(move |this, _, window, cx| {
                                 this.explorer_click(ix, window, cx)
                             }))
+                            .on_drag(drag, |d, _, _, cx| cx.new(|_| d.clone()))
+                            .when_some(dir, |el, dir| {
+                                el.drag_over::<files::DraggedPath>(move |s, _, _, _| {
+                                    s.bg(selection)
+                                })
+                                .on_drop(cx.listener(
+                                    move |this, d: &files::DraggedPath, window, cx| {
+                                        this.move_into(&d.path, &dir, window, cx)
+                                    },
+                                ))
+                            })
                             .child(format!("{marker}{}", r.name))
                     })
                     .collect()
             }),
         )
         .track_scroll(&self.explorer_scroll)
-        .flex_1()
-        .into_any_element()
+        .flex_1();
+        let container = div()
+            .id("explorer-area")
+            .key_context("Explorer")
+            .track_focus(&self.explorer_focus)
+            .flex()
+            .flex_col()
+            .flex_1()
+            .min_h_0()
+            // Dropping on empty space moves to the folder's top level.
+            .on_drop(
+                cx.listener(move |this, d: &files::DraggedPath, window, cx| {
+                    this.move_into(&d.path, &root, window, cx)
+                }),
+            )
+            .child(list);
+        self.explorer_menu(container).into_any_element()
     }
 
     fn render_tabs(&mut self, cx: &mut Context<Self>) -> AnyElement {
         let weak = cx.entity().downgrade();
+        let accent = cx.theme().list_active;
         let tabs = self.docs.iter().enumerate().map(|(ix, d)| {
             let weak = weak.clone();
-            let label = format!("{}{}", d.title(), if d.dirty() { " ●" } else { "" });
-            Tab::new().label(label).suffix(
-                div()
-                    .id(("close", ix))
-                    .px_1()
-                    .text_xs()
-                    .child("×")
-                    .on_click(move |_, window, cx| {
-                        cx.stop_propagation();
-                        let _ = weak.update(cx, |this, cx| this.request_close(ix, window, cx));
-                    }),
-            )
+            let title = d.title();
+            let label = format!(
+                "{}{}{}",
+                if d.pinned { "◆ " } else { "" },
+                title,
+                if d.dirty() { " ●" } else { "" }
+            );
+            let drag = files::DraggedTab {
+                ix,
+                title: title.into(),
+            };
+            let menu_weak = weak.clone();
+            let drop_weak = weak.clone();
+            Tab::new()
+                .label(label)
+                .on_mouse_down(MouseButton::Right, move |_, _, cx| {
+                    let _ = menu_weak.update(cx, |this, cx| {
+                        this.menu_tab = Some(ix);
+                        cx.notify();
+                    });
+                })
+                .on_drag(drag, |d, _, _, cx| cx.new(|_| d.clone()))
+                .drag_over::<files::DraggedTab>(move |s, _, _, _| s.bg(accent))
+                .on_drop(move |d: &files::DraggedTab, _, cx| {
+                    let _ = drop_weak.update(cx, |this, cx| this.move_tab(d.ix, ix, cx));
+                })
+                .suffix(
+                    div()
+                        .id(("close", ix))
+                        .px_1()
+                        .text_xs()
+                        .child("×")
+                        .on_click(move |_, window, cx| {
+                            cx.stop_propagation();
+                            let _ = weak.update(cx, |this, cx| this.request_close(ix, window, cx));
+                        }),
+                )
         });
         let weak = cx.entity().downgrade();
-        TabBar::new("tabs")
+        let bar = TabBar::new("tabs")
             .selected_index(self.active.unwrap_or(0))
             .on_click(move |ix: &usize, window, cx| {
                 let ix = *ix;
                 let _ = weak.update(cx, |this, cx| this.activate(ix, window, cx));
             })
-            .children(tabs)
-            .into_any_element()
+            .children(tabs);
+        self.tab_menu(div().child(bar)).into_any_element()
     }
 
     fn render_body(&mut self, cx: &mut Context<Self>) -> AnyElement {
@@ -2262,6 +2422,11 @@ impl Workbench {
                 }
                 if t.format.read_only {
                     parts.insert(1, "read-only".into());
+                }
+                match t.disk_state {
+                    DiskState::Changed => parts.insert(0, "changed on disk".into()),
+                    DiskState::Deleted => parts.insert(0, "deleted on disk".into()),
+                    DiskState::Same => {}
                 }
                 parts.join("   ")
             }
@@ -2354,6 +2519,8 @@ enum AfterSave {
     Nothing,
     Close,
     CloseWindow,
+    /// Auto save: no prompts; a conflict or error is reported and skipped.
+    Auto,
 }
 
 impl Render for Workbench {
@@ -2373,6 +2540,8 @@ impl Render for Workbench {
         let body = self.render_body(cx);
         let overlay = self.render_overlay(cx);
         let ai_dialog = self.render_ai_dialog(cx);
+        let name_dialog = self.render_name_dialog(cx);
+        self.ensure_watcher(window, cx);
         let terminal = self.render_terminal_panel(cx);
         let theme = cx.theme();
         div()
@@ -2384,6 +2553,20 @@ impl Render for Workbench {
                     this.close_ai_dialog(window, cx);
                 }
             }))
+            .on_drop(cx.listener(Self::on_external_drop))
+            .on_action(cx.listener(Self::explorer_new_file))
+            .on_action(cx.listener(Self::explorer_new_folder))
+            .on_action(cx.listener(Self::explorer_rename))
+            .on_action(cx.listener(Self::explorer_delete))
+            .on_action(cx.listener(Self::explorer_copy_path))
+            .on_action(cx.listener(Self::explorer_copy_relative_path))
+            .on_action(cx.listener(Self::reveal_active))
+            .on_action(cx.listener(Self::tab_close))
+            .on_action(cx.listener(Self::tab_close_others))
+            .on_action(cx.listener(Self::tab_close_right))
+            .on_action(cx.listener(Self::tab_close_saved))
+            .on_action(cx.listener(Self::tab_pin))
+            .on_action(cx.listener(Self::reopen_closed))
             .on_action(cx.listener(Self::open_file))
             .on_action(cx.listener(Self::open_folder))
             .on_action(cx.listener(Self::new_file))
@@ -2493,6 +2676,7 @@ impl Render for Workbench {
             )
             .children(overlay)
             .children(ai_dialog)
+            .children(name_dialog)
     }
 }
 

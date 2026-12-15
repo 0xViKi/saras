@@ -298,6 +298,20 @@ search results, and restores the tabs of the last session.
 - A file decoded with replacement characters, or one the user can't write,
   opens read-only, and saving it back to the same path is refused.
 - Files over 32 MiB open in a read-only viewer.
+- File operations in the explorer (new, rename, move, delete) act only on
+  the entry the user right-clicked, selected or dragged, and use the
+  file-service checks: names that are not valid on Windows or Linux are
+  refused, a rename or move never replaces an existing entry, and a folder
+  can't be moved into itself. Delete moves the entry to the system trash,
+  only after a prompt; Saras never deletes files permanently. Tabs with
+  unsaved changes stay open when their file is moved to the trash.
+- The folder watcher only reads. A change on disk reloads a tab only when
+  the tab has no unsaved changes; otherwise the edits stay and the tab
+  shows "changed on disk". Closing many tabs at once (Close Others, Close
+  Saved) skips tabs with unsaved changes.
+- Auto save is off by default. When it is on, it saves only files that
+  already have a path, and if the file changed on disk it skips the save
+  and says so, so an auto save never overwrites someone else's change.
 - Opening a file never runs anything.
 - **AI assistant.** The same rules as the Tauri app (see "AI providers"
   above), with these details:

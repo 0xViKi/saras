@@ -12,13 +12,13 @@ on Linux. "Part" means some of it. "No" means it is missing.
 | Open, edit, save with encodings, BOMs, line endings, atomic writes, conflict check | Yes | Same `saras-file-service` code |
 | Command-line open of files and folders | Yes | |
 | Session restore, hot exit, crash backups | Yes | |
-| Auto save | No | |
+| Auto save (after a delay, or when focus changes) | Yes | `autoSave`, `autoSaveDelay`; skipped when the file changed on disk |
 | Explorer: lazy tree, open files | Yes | |
-| Explorer: new file or folder, rename, delete to trash, drag to move, copy path | No | |
-| Explorer refresh from a file watcher; reload of changed clean files | No | A change on disk is found only at save |
-| Drag and drop of files or folders onto the window | No | |
+| Explorer: new file or folder, rename, delete to trash, drag to move, copy path | Yes | Context menu, F2, Delete; open tabs follow a move |
+| Explorer refresh from a file watcher; reload of changed clean files | Yes | A dirty file keeps the edits and shows "changed on disk" |
+| Drag and drop of files or folders onto the window | Part | Files open; a folder opens as the workspace. Not yet tested with a real file manager |
 | Tabs: dirty marks, close prompts | Yes | |
-| Tabs: pin, drag to reorder, close others / to the right / saved, reopen closed | No | |
+| Tabs: pin, drag to reorder, close others / to the right / saved, reopen closed | Yes | Bulk close keeps dirty tabs open |
 | Vertical tab list | No | |
 | Editor groups (splits) and Zen mode | No | |
 | Command palette, quick open, recent files, go to line | Yes | |

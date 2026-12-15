@@ -129,6 +129,9 @@ See the [roadmap](docs/ROADMAP.md) for what's missing.
 | Ctrl+Shift+A | AI assistant (Ctrl+Enter in the message sends) |
 | Ctrl+Shift+V or Ctrl+K V | Markdown or Mermaid preview beside the editor |
 | Ctrl+Shift+B | Board: switch between the board and its JSON text |
+| Ctrl+Shift+T | Reopen the last closed tab |
+| Ctrl+K Shift+Enter | Pin or unpin the tab |
+| F2 / Delete (in the explorer) | Rename / move to the trash |
 
 Start a language server with "Language Server: Start" in the command
 palette (or set `"lspAutoStart": true`). Saras does not install servers;
@@ -155,6 +158,15 @@ file, problems or terminal output) and fill in the request; you can see
 exactly what is attached before you send it. A code block in an answer
 changes your file only after you review it and press Apply. Set
 `"aiEnabled": false` to remove the assistant.
+
+Right-click a file or folder in the explorer for New File, New Folder,
+Rename, Move to Trash and Copy Path. Drag an entry onto a folder to move
+it; open tabs follow. Right-click a tab to pin it or to close other tabs.
+Drop files on the window to open them. Saras watches the open folder: a
+file that changes on disk reloads if it has no unsaved changes, and shows
+"changed on disk" if it has. Set `"autoSave": "afterDelay"` (with
+`autoSaveDelay` in milliseconds) or `"onFocusChange"` to save files
+without Ctrl+S.
 
 ### Diagrams and whiteboards
 

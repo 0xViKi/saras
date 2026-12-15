@@ -37,6 +37,7 @@ pub struct TabState {
     /// 0-based cursor line and column (in characters).
     pub line: u32,
     pub column: u32,
+    pub pinned: bool,
 }
 
 /// What a recovery entry needs besides the text to save it correctly later.
