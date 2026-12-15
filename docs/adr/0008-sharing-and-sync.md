@@ -25,6 +25,10 @@ separate client and a separate server.
 | Web access | Edit links permit live editing together with the desktop and other browsers (text and cursors). View links are read-only and update live. |
 | History | The server keeps snapshots of each shared note. The owner can see old versions and restore one. |
 | Privacy | The server can read the notes: TLS in transit and encryption at rest. Not end-to-end encrypted, so the server can index and show previews. |
+| Search | When a link opens a set of notes, its users can search in those notes and go from one note to another. They cannot search other notes. |
+| Comments | All link users, also with view links, can add comments to lines of a note, under their display name. The owner can resolve and delete comments. |
+| AI on the web | Only the logged-in owner can use it; guests never see it. The owner's API key is stored on the server, encrypted, and never goes to the browser. The server sends the request. Web AI is off until the owner turns it on, and the owner can turn it off at any time. |
+| Desktop-only features | Opening local files and folders, terminal, Git, language servers, large files and hex view, settings and keymaps. A browser can't reach the user's disk or run programs. |
 | Web client | The current React and CodeMirror packages become the web client only (with `y-codemirror`). The Tauri desktop shell is removed at native parity. Diagrams and whiteboards use the Rust crates from ADR 0007, compiled to WebAssembly. |
 
 ## Security requirements
@@ -41,7 +45,12 @@ separate client and a separate server.
   sessions of that link at once.
 - Sync is never automatic for a folder that the owner did not mark as
   shared. The desktop shows clearly which folders sync and to which server.
-- Notes are never sent to an AI provider by the server.
+- The server sends note text to an AI provider only when the owner asks
+  the web AI for it, and only while the owner has web AI turned on. Guests
+  can never cause an AI request, so they can't use the owner's API key.
+- The AI API key is encrypted on the server, never sent to a browser, and
+  never written to logs or error messages.
+- A comment from a view link can't change the note.
 
 ## Consequences
 

@@ -47,7 +47,7 @@ The Tauri app stays as it is until the native app reaches parity.
 |---|---|---|
 | S1 | Sync server (Axum, PostgreSQL, Docker): owner accounts and owner keys, shared folders, `yrs` CRDT sync, note history with restore | Planned |
 | S2 | Links: one note or a selected set, edit or view, PIN or password, expiry, stop, many links per note, bulk make/change/stop | Planned |
-| S3 | Web client from the existing React and CodeMirror code: live editing, guest names and cursors, diagrams and whiteboards through WebAssembly | Planned |
+| S3 | Web client from the existing React and CodeMirror code: live editing, guest names and cursors, search in a linked set, comments, diagrams and whiteboards through WebAssembly, owner-only AI (off by default) | Planned |
 | S4 | GPUI desktop sync client: mark a folder as shared, background sync, live collaboration in the editor, link management | Planned |
 
 ### Known limitations of N2
