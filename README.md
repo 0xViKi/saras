@@ -103,7 +103,8 @@ TypeScript and CodeMirror 6.
 which opens files in about 0.1 s. It already has an editor with syntax
 highlighting, tabs, an explorer, encoding-preserving saves with conflict
 checks, a large-file viewer, session restore with hot exit, live settings,
-themes, find and replace, folder search, quick open and a command palette.
+themes, find and replace, folder search, quick open, a command palette, a
+terminal, a Git panel, language servers and an optional AI assistant.
 See the [roadmap](docs/ROADMAP.md) for what's missing.
 
 | Key | Action |
@@ -119,6 +120,38 @@ See the [roadmap](docs/ROADMAP.md) for what's missing.
 | Ctrl+O, Ctrl+K Ctrl+O, Ctrl+N | Open file, open folder, new file |
 | Ctrl+S, Ctrl+Shift+S, Ctrl+W | Save, save as, close tab |
 | Ctrl+Tab, Ctrl+Shift+Tab | Next and previous tab |
+| Ctrl+\` / Ctrl+Shift+\` | Show or hide the terminal / new terminal |
+| Ctrl+Shift+C / Ctrl+Shift+V | Copy / paste in the terminal |
+| Ctrl+Shift+G | Git panel (Ctrl+Enter in the message commits) |
+| Ctrl+Shift+M | Problems list |
+| F12, Ctrl+Space, Ctrl+K Ctrl+I | Go to definition, suggestions, hover (with a language server) |
+| Ctrl+Shift+A | AI assistant (Ctrl+Enter in the message sends) |
+
+Start a language server with "Language Server: Start" in the command
+palette (or set `"lspAutoStart": true`). Saras does not install servers;
+it uses the ones on PATH (rust-analyzer, pyright, typescript-language-server,
+gopls, clangd and others), and `lspServers` in the settings adds or changes
+them.
+
+The AI assistant is optional and sends nothing until you add a provider to
+`aiProviders` in the settings and press Send, for example:
+
+```json
+"aiProviders": {
+  "ollama": { "kind": "ollama", "model": "llama3.2" },
+  "openai": { "kind": "openAi", "model": "<model id>" }
+},
+"aiProvider": "ollama"
+```
+
+Kinds are `openAi`, `anthropic`, `gemini`, `ollama` and `openAiCompatible`
+(with `endpoint`). Keys are set with "AI: Set API Key…" and kept in the
+system credential store, never in the settings. "AI: Explain Code",
+"AI: Refactor" and the other AI commands attach your selection (or the
+file, problems or terminal output) and fill in the request; you can see
+exactly what is attached before you send it. A code block in an answer
+changes your file only after you review it and press Apply. Set
+`"aiEnabled": false` to remove the assistant.
 
 ## Quick start
 

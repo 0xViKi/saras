@@ -265,6 +265,53 @@ manager, warm cache, 5 runs, PSS after 2 s, its own empty
 - Unsaved text is backed up 1.5 s after typing pauses, on a background
   thread, so the copy doesn't block typing.
 
+### Native app, third milestone (N3)
+
+N3 added the terminal, Git and language servers. None of them start with
+the app, so start-up is unchanged. Same benchmark as N1 and N2 (no window
+manager, warm cache, 5 runs, PSS after 2 s, empty `SARAS_NATIVE_HOME`):
+
+| File | N3 | N2 |
+|---|---|---|
+| 1 KB | 90 ms, 144 MB | 90 ms, 143 MB |
+| 10 MB | 113 ms, 178 MB | 131 ms, 176 MB |
+| 100 MB | 85 ms, 143 MB | 92 ms, 142 MB |
+
+The differences are within the run-to-run range (84–126 ms).
+
+- Terminal: `time seq 1 1000000` (6.9 MB of output) took 0.40 s in the
+  terminal panel. The VT parser runs on the PTY reader thread; the screen
+  redraws at most once per frame, whatever the output rate.
+- Git commands run on background threads, so a slow `git status` doesn't
+  block typing. Not yet measured on a large repository.
+- Language servers: text is sent 300 ms after typing pauses (at once when
+  a completion, hover or definition needs it). Completion, hover and Go to
+  Definition with pyright on a small file felt immediate; not timed.
+
+### Native app, fourth milestone (N4)
+
+N4 added the AI assistant. Nothing of it runs at start-up: the request
+thread (a one-worker tokio runtime for `reqwest`) starts with the first
+request, and the key status is read when the panel is first shown. On the
+test machine for this milestone, the N3 and N4 builds were measured side
+by side (no window manager, warm cache, PSS after 2 s, empty
+`SARAS_NATIVE_HOME`); this machine is slower than the one used for N1 to N3:
+
+| File | N4 | N3 (same machine) |
+|---|---|---|
+| 1 KB | 112 ms, 145 MB | 108 ms, 146 MB |
+| 10 MB | 155 ms, 179 MB | 162 ms, 178 MB (9 runs each) |
+| 100 MB | 112 ms, 144 MB | 116 ms, 144 MB |
+
+The differences are within the run-to-run range (80–198 ms). The binary
+grew from 121 MB to 131 MB (unstripped) with `reqwest`, rustls and the
+credential-store client.
+
+- Answers stream into the panel; tokens that arrive together are drawn in
+  one frame.
+- Building the request copies the attached text once; context items are
+  limited to 2 MiB each and the request to 8 MiB (by `saras-ai`).
+
 ### Diagrams (Phase 4)
 
 Debug app in the real webview, single runs, wall clock over WebDriver

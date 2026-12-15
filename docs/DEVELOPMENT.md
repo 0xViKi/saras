@@ -68,6 +68,18 @@ Without a window manager (for example a bare Xvfb), GPUI windows are never
 active, and the editor then draws no cursor or selection. Run a small
 window manager such as openbox when checking those by screenshot.
 
+To try the language-server support, install any server on PATH (for
+example `pyright-langserver` with `npm install -g pyright`), open a folder
+with a matching file, and run "Language Server: Start" from the command
+palette. The Git panel needs `git` on PATH (or `gitPath` in the settings).
+
+To try the AI assistant without a cloud account, run a local server such
+as Ollama (`ollama serve`, then `ollama pull llama3.2`) and add
+`"aiProviders": { "ollama": { "kind": "ollama", "model": "llama3.2" } }`
+to the settings. Local servers need no key and no consent. On Linux the
+key store is the Secret Service (GNOME Keyring or KWallet); without one,
+"AI: Set API Key…" keeps the key until Saras quits.
+
 ## Common tasks
 
 Install dependencies:

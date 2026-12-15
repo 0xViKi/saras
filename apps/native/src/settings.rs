@@ -5,7 +5,10 @@
 //! the settings that differ. A file that doesn't parse leaves the previous
 //! settings in place and reports the error.
 
+use crate::ai::{self, ProviderSetting};
+use crate::lsp_client::{check_command, ServerSetting};
 use serde::{Deserialize, Serialize};
+use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Default)]
@@ -40,6 +43,30 @@ pub struct Settings {
     pub include_hidden_files: bool,
     /// Stop a workspace search after this many matches (1 to 100000).
     pub search_max_results: usize,
+    /// Shell for new terminals: empty for the system default, a shell id
+    /// (`bash`, `zsh`, `pwsh`, ...) or an absolute path to a program.
+    pub terminal_shell: String,
+    /// Arguments for `terminalShell` when it is an absolute path.
+    pub terminal_shell_args: Vec<String>,
+    /// The git program: empty to find it on PATH, else an absolute path.
+    pub git_path: String,
+    /// Changes to the built-in language servers, and extra servers, by id:
+    /// `{ "rust-analyzer": { "command": "/opt/ra" }, "pylsp": { "enabled":
+    /// false }, "my-lsp": { "command": "mylsp", "languages": ["ruby"] } }`.
+    pub lsp_servers: BTreeMap<String, ServerSetting>,
+    /// Start a language server when a file of its language opens, instead
+    /// of only on "Language Server: Start".
+    pub lsp_auto_start: bool,
+    /// Show the AI assistant. Off removes it from the window and the
+    /// command palette. With no provider it sends nothing.
+    pub ai_enabled: bool,
+    /// AI providers by id. Keys are not here: "AI: Set API Key" keeps them
+    /// in the system credential store.
+    pub ai_providers: BTreeMap<String, ProviderSetting>,
+    /// The provider id to use; empty for the first one.
+    pub ai_provider: String,
+    /// Extra instructions sent with every AI request.
+    pub ai_instructions: String,
 }
 
 impl Default for Settings {
@@ -56,6 +83,15 @@ impl Default for Settings {
             hot_exit: true,
             include_hidden_files: false,
             search_max_results: 5000,
+            terminal_shell: String::new(),
+            terminal_shell_args: Vec::new(),
+            git_path: String::new(),
+            lsp_servers: BTreeMap::new(),
+            lsp_auto_start: false,
+            ai_enabled: true,
+            ai_providers: BTreeMap::new(),
+            ai_provider: String::new(),
+            ai_instructions: String::new(),
         }
     }
 }
@@ -81,6 +117,24 @@ impl Settings {
                 s.search_max_results
             ));
         }
+        let shell = s.terminal_shell.trim();
+        if (shell.contains('/') || shell.contains('\\')) && !Path::new(shell).is_absolute() {
+            return Err(format!(
+                "terminalShell must be a shell id or an absolute path, not {shell}"
+            ));
+        }
+        if !s.git_path.is_empty() && !Path::new(&s.git_path).is_absolute() {
+            return Err(format!(
+                "gitPath must be empty or an absolute path, not {}",
+                s.git_path
+            ));
+        }
+        for (id, server) in &s.lsp_servers {
+            if let Some(c) = &server.command {
+                check_command(c).map_err(|e| format!("lspServers.{id}: {e}"))?;
+            }
+        }
+        ai::validate(&s.ai_providers, &s.ai_provider)?;
         Ok(s)
     }
 
@@ -143,6 +197,18 @@ mod tests {
         // A misspelt key is an error, not silently ignored.
         assert!(Settings::parse(r#"{ "tabsize": 2 }"#).is_err());
         assert!(Settings::parse("{ not json").is_err());
+        // Programs must be found on PATH or given by absolute path.
+        assert!(Settings::parse(r#"{ "terminalShell": "./sh" }"#).is_err());
+        assert!(Settings::parse(r#"{ "gitPath": "bin/git" }"#).is_err());
+        assert!(Settings::parse(r#"{ "terminalShell": "zsh" }"#).is_ok());
+        assert!(Settings::parse(r#"{ "lspServers": { "x": { "command": "a/b" } } }"#).is_err());
+        assert!(Settings::parse(r#"{ "lspServers": { "x": { "cmd": "ab" } } }"#).is_err());
+        assert!(Settings::parse(r#"{ "lspServers": { "x": { "command": "ab" } } }"#).is_ok());
+        assert!(Settings::parse(r#"{ "aiProvider": "none" }"#).is_err());
+        assert!(Settings::parse(
+            r#"{ "aiProviders": { "o": { "kind": "ollama", "model": "m" } }, "aiProvider": "o" }"#
+        )
+        .is_ok());
     }
 
     #[test]

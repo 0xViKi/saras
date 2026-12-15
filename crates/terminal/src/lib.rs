@@ -11,5 +11,5 @@ mod shells;
 mod utf8;
 
 pub use session::{SpawnOptions, TerminalExit, TerminalManager};
-pub use shells::{detect_shells, ShellProfile};
+pub use shells::{detect_shells, find_in_path, ShellProfile};
 pub use utf8::Utf8Stream;
