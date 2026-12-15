@@ -3732,6 +3732,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "saras-board"
+version = "0.1.0"
+dependencies = [
+ "saras-diagram",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
 name = "saras-core"
 version = "0.1.0"
 dependencies = [
@@ -3769,6 +3778,10 @@ dependencies = [
  "tracing-subscriber",
  "ts-rs",
 ]
+
+[[package]]
+name = "saras-diagram"
+version = "0.1.0"
 
 [[package]]
 name = "saras-file-service"

@@ -1,6 +1,7 @@
 # 0007: Native diagrams instead of Mermaid.js and Excalidraw
 
-**Status:** Accepted. Changes the N5 plan in [0006](0006-native-gpui-app.md).
+**Status:** Accepted and implemented in N5 (`crates/diagram`, `crates/board`,
+`apps/native`). Changes the N5 plan in [0006](0006-native-gpui-app.md).
 
 ## Context
 

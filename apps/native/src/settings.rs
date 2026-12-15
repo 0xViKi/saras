@@ -21,9 +21,26 @@ pub enum ThemeChoice {
     System,
 }
 
+/// When files are saved without Ctrl+S.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Default)]
+#[serde(rename_all = "camelCase")]
+pub enum AutoSave {
+    #[default]
+    Off,
+    /// `autoSaveDelay` milliseconds after typing pauses.
+    AfterDelay,
+    /// When the window loses focus or another tab is chosen.
+    OnFocusChange,
+}
+
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(default, rename_all = "camelCase", deny_unknown_fields)]
 pub struct Settings {
+    /// Save files on disk without Ctrl+S: "off", "afterDelay" or
+    /// "onFocusChange". Untitled tabs are never auto saved.
+    pub auto_save: AutoSave,
+    /// Milliseconds for "afterDelay" (100 to 60000).
+    pub auto_save_delay: u64,
     pub theme: ThemeChoice,
     /// Editor font size in pixels (8 to 40).
     pub font_size: f32,
@@ -72,6 +89,8 @@ pub struct Settings {
 impl Default for Settings {
     fn default() -> Self {
         Self {
+            auto_save: AutoSave::Off,
+            auto_save_delay: 1000,
             theme: ThemeChoice::Dark,
             font_size: 14.0,
             tab_size: 4,
@@ -107,6 +126,12 @@ impl Settings {
         };
         if !(8.0..=40.0).contains(&s.font_size) {
             return Err(format!("fontSize must be 8 to 40, not {}", s.font_size));
+        }
+        if !(100..=60_000).contains(&s.auto_save_delay) {
+            return Err(format!(
+                "autoSaveDelay must be 100 to 60000, not {}",
+                s.auto_save_delay
+            ));
         }
         if !(1..=16).contains(&s.tab_size) {
             return Err(format!("tabSize must be 1 to 16, not {}", s.tab_size));

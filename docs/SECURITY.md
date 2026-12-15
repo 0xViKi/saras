@@ -298,6 +298,20 @@ search results, and restores the tabs of the last session.
 - A file decoded with replacement characters, or one the user can't write,
   opens read-only, and saving it back to the same path is refused.
 - Files over 32 MiB open in a read-only viewer.
+- File operations in the explorer (new, rename, move, delete) act only on
+  the entry the user right-clicked, selected or dragged, and use the
+  file-service checks: names that are not valid on Windows or Linux are
+  refused, a rename or move never replaces an existing entry, and a folder
+  can't be moved into itself. Delete moves the entry to the system trash,
+  only after a prompt; Saras never deletes files permanently. Tabs with
+  unsaved changes stay open when their file is moved to the trash.
+- The folder watcher only reads. A change on disk reloads a tab only when
+  the tab has no unsaved changes; otherwise the edits stay and the tab
+  shows "changed on disk". Closing many tabs at once (Close Others, Close
+  Saved) skips tabs with unsaved changes.
+- Auto save is off by default. When it is on, it saves only files that
+  already have a path, and if the file changed on disk it skips the save
+  and says so, so an auto save never overwrites someone else's change.
 - Opening a file never runs anything.
 - **AI assistant.** The same rules as the Tauri app (see "AI providers"
   above), with these details:
@@ -349,6 +363,20 @@ search results, and restores the tabs of the last session.
 - `terminalShell`, `terminalShellArgs`, `gitPath`, `lspServers` and
   `lspAutoStart` are in the user's own settings file; there are no
   per-folder settings, so opening a folder can never choose a program.
+- **Markdown preview, diagrams and boards.** Drawn natively; there is no
+  webview and no script engine. A preview never fetches anything: images
+  are not loaded (their alt text is shown), links are shown but not
+  followed, and raw HTML is shown as text. Mermaid `click`, `href` and
+  callback lines are ignored, and exported SVG files have no scripts or
+  links; their text is escaped. Diagram sources over 256 KB are refused,
+  and node, edge and participant counts are capped, so a hostile diagram
+  can't make the layout run for long.
+- Board files are checked before use: the type and version, every number
+  (finite and within ±1,000,000), sizes, at most 20,000 elements, 10,000
+  points per line, 500,000 points in all, 10,000 characters of text, and
+  32 MB per file. A board that fails is shown as its JSON text with the
+  reason; nothing is half loaded. Board edits go into the tab's text, so
+  saves use the same atomic write and conflict check as other files.
 - The `SARAS_PERF` log has the same format and rules as the Tauri app's:
   timings only, never paths or contents.
 

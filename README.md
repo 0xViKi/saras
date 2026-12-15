@@ -104,7 +104,8 @@ which opens files in about 0.1 s. It already has an editor with syntax
 highlighting, tabs, an explorer, encoding-preserving saves with conflict
 checks, a large-file viewer, session restore with hot exit, live settings,
 themes, find and replace, folder search, quick open, a command palette, a
-terminal, a Git panel, language servers and an optional AI assistant.
+terminal, a Git panel, language servers, an optional AI assistant, a
+Markdown preview with Mermaid diagrams, and a whiteboard.
 See the [roadmap](docs/ROADMAP.md) for what's missing.
 
 | Key | Action |
@@ -126,6 +127,11 @@ See the [roadmap](docs/ROADMAP.md) for what's missing.
 | Ctrl+Shift+M | Problems list |
 | F12, Ctrl+Space, Ctrl+K Ctrl+I | Go to definition, suggestions, hover (with a language server) |
 | Ctrl+Shift+A | AI assistant (Ctrl+Enter in the message sends) |
+| Ctrl+Shift+V or Ctrl+K V | Markdown or Mermaid preview beside the editor |
+| Ctrl+Shift+B | Board: switch between the board and its JSON text |
+| Ctrl+Shift+T | Reopen the last closed tab |
+| Ctrl+K Shift+Enter | Pin or unpin the tab |
+| F2 / Delete (in the explorer) | Rename / move to the trash |
 
 Start a language server with "Language Server: Start" in the command
 palette (or set `"lspAutoStart": true`). Saras does not install servers;
@@ -152,6 +158,33 @@ file, problems or terminal output) and fill in the request; you can see
 exactly what is attached before you send it. A code block in an answer
 changes your file only after you review it and press Apply. Set
 `"aiEnabled": false` to remove the assistant.
+
+Right-click a file or folder in the explorer for New File, New Folder,
+Rename, Move to Trash and Copy Path. Drag an entry onto a folder to move
+it; open tabs follow. Right-click a tab to pin it or to close other tabs.
+Drop files on the window to open them. Saras watches the open folder: a
+file that changes on disk reloads if it has no unsaved changes, and shows
+"changed on disk" if it has. Set `"autoSave": "afterDelay"` (with
+`autoSaveDelay` in milliseconds) or `"onFocusChange"` to save files
+without Ctrl+S.
+
+### Diagrams and whiteboards
+
+Open a Markdown file and press Ctrl+Shift+V: the preview follows your
+typing, and ` ```mermaid ` blocks are drawn as diagrams (flowcharts and
+sequence diagrams; other types show their source). `.mmd` files get a
+diagram view with zoom. "Export SVG…" saves a diagram as SVG. Nothing in a
+preview is run or fetched: links are not followed and images are not
+loaded.
+
+"File: New Board" makes a whiteboard; boards are saved as `.sboard` (JSON)
+files. Tools: V select, R rectangle, O ellipse, D diamond, A arrow,
+L line, T text, P draw. Double-click a shape to type its label. Delete
+removes, Ctrl+Z / Ctrl+Shift+Z undo and redo, Ctrl+D duplicates, `[` and
+`]` change the order, the mouse wheel pans, Ctrl+wheel zooms and Shift+1
+fits the board in the view. "Board: Insert Mermaid from Clipboard" turns a
+copied Mermaid diagram into shapes you can edit. `.excalidraw` files open
+as JSON text.
 
 ## Quick start
 
@@ -184,6 +217,8 @@ crates/lsp/              Language-server processes and message framing
 crates/tools/            Streaming file hashing, PNG to PDF
 crates/secrets/          API keys in the OS credential store
 crates/ai/               AI provider clients (streaming, cancellation)
+crates/diagram/          Mermaid subset: parse, lay out, SVG (also WebAssembly)
+crates/board/            Whiteboard model and .sboard format (also WebAssembly)
 packages/editor/         CodeMirror 6 setup, languages and editor theme
 packages/keybindings/    Keybinding parser and resolver (chords, when clauses)
 packages/themes/         Theme model, presets, validation and contrast checks

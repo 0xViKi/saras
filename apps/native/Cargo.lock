@@ -5449,6 +5449,17 @@ dependencies = [
 ]
 
 [[package]]
+name = "pulldown-cmark"
+version = "0.13.6"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "3db2be46835f013dd3f4fa7f5f7402c537787b54ebb6fe2b94bbdd7e2669bb7b"
+dependencies = [
+ "bitflags 2.13.2",
+ "memchr",
+ "unicase",
+]
+
+[[package]]
 name = "pxfm"
 version = "0.2.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -6268,6 +6279,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "saras-board"
+version = "0.1.0"
+dependencies = [
+ "saras-diagram",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
 name = "saras-core"
 version = "0.1.0"
 dependencies = [
@@ -6275,6 +6295,10 @@ dependencies = [
  "thiserror 2.0.21",
  "ts-rs",
 ]
+
+[[package]]
+name = "saras-diagram"
+version = "0.1.0"
 
 [[package]]
 name = "saras-file-service"
@@ -6336,9 +6360,12 @@ dependencies = [
  "futures",
  "gpui-kit",
  "lsp-types",
+ "pulldown-cmark",
  "ropey",
  "saras-ai",
+ "saras-board",
  "saras-core",
+ "saras-diagram",
  "saras-file-service",
  "saras-git",
  "saras-large-file",

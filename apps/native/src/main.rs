@@ -6,14 +6,18 @@
 
 mod ai;
 mod ai_panel;
+mod board_view;
 mod diff_view;
 mod document;
 mod fuzzy;
 mod git_panel;
 mod large_view;
 mod lsp_client;
+mod markdown;
+mod paint;
 mod palette;
 mod perf;
+mod preview;
 mod search_panel;
 mod session;
 mod settings;

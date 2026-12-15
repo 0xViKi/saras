@@ -1,0 +1,11 @@
+[package]
+name = "saras-diagram"
+description = "A Mermaid subset (flowcharts, sequence diagrams): parsing and layout to drawing primitives, and SVG output. No dependencies, so it builds for WebAssembly."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+
+[lints]
+workspace = true
