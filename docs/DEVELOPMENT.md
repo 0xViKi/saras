@@ -54,6 +54,20 @@ dialogs don't open. `SARAS_PERF` works as for the Tauri app, with the
 marks `main`, `app-ready`, `window-open`, `first-paint` and
 `files-painted`.
 
+The native app keeps `settings.json` and `state.db` (session, recent files,
+backups of unsaved text) in `~/.local/share/dev.saras.workstation/native/`
+on Linux and `%APPDATA%\dev.saras.workstation\native\` on Windows. Set
+`SARAS_NATIVE_HOME` to use another folder, for tests and benchmarks that
+mustn't touch your own session:
+
+```bash
+SARAS_NATIVE_HOME=/tmp/saras-test apps/native/target/release/saras-native
+```
+
+Without a window manager (for example a bare Xvfb), GPUI windows are never
+active, and the editor then draws no cursor or selection. Run a small
+window manager such as openbox when checking those by screenshot.
+
 ## Common tasks
 
 Install dependencies:

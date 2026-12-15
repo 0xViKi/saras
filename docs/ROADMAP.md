@@ -35,18 +35,24 @@ The Tauri app stays as it is until the native app reaches parity.
 | Step | Scope | Status |
 |---|---|---|
 | N1 | Core editor: open/edit/save with encodings, line endings and conflict checks; tabs; explorer; status bar; unsaved-changes prompts; large-file viewer; command-line open; `SARAS_PERF` | **Done** (Linux tested) |
-| N2 | Session restore and hot exit, settings, find and replace, workspace search, command palette, quick open, themes | Planned |
+| N2 | Session restore and hot exit (with crash backups), settings file applied live, light/dark/system theme, find and replace in a file, folder search, command palette, quick open with recent files, go to line | **Done** (Linux tested) |
 | N3 | Terminal, Git, language servers | Planned |
 | N4 | AI assistant (existing `saras-ai` and `saras-secrets` crates) | Planned |
 | N5 | Markdown preview, Mermaid and Excalidraw in a webview started only when needed | Planned |
 | N6 | Parity check, Windows testing, packaging; retire the Tauri desktop app | Planned |
 
-### Known limitations of N1
+### Known limitations of N2
 
-- No session restore, hot exit, settings, find/replace, command palette,
-  split views, Vim/Emacs keymaps, terminal, Git, LSP or AI yet.
+- No split views, Vim/Emacs keymaps, keybinding editor, terminal, Git, LSP
+  or AI yet.
+- Folder search can't replace across files; replace works within one file
+  (Ctrl+H).
+- Settings live in one user file (`settings.json`); there are no
+  per-folder settings and no settings UI. The palette's toggles rewrite
+  that file with its keys in a fixed layout.
 - The explorer can open files and expand folders, but it can't create,
-  rename or delete, and it doesn't watch for changes.
+  rename or delete, and it doesn't watch for changes. Quick open re-lists
+  the folder each time it opens, capped at 200,000 files.
 - The large-file viewer (over 32 MiB) is read-only. The Tauri app can edit
   large files.
 - Binary files are refused; there is no hex viewer.
@@ -54,6 +60,7 @@ The Tauri app stays as it is until the native app reaches parity.
   it, the status bar shows the error.
 - A changed file on disk is noticed only when you save, not when it
   changes.
+- Status messages (including a settings error) show for 4 seconds.
 - The built-in prompt dialog doesn't wrap text, so prompt messages are kept
   short.
 - Tested on Linux (X11, software rendering) only. Windows and Wayland are

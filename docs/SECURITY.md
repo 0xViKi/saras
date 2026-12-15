@@ -268,12 +268,33 @@ The native GPUI app (ADR 0006) has no webview and no IPC, so there is no
 untrusted UI layer to guard against. It reads and writes files through the
 same `saras-file-service` code as the Tauri app, and touches only paths the
 user picked in a dialog, clicked in the explorer or passed on the command
-line.
+line. It also opens files that the user picks in quick open or in folder
+search results, and restores the tabs of the last session.
 
 - Saves are atomic and check the on-disk stamp. A file that changed since
-  it was read is overwritten only after the user chooses Overwrite.
-- Closing a tab or the window with unsaved changes always asks: Save,
-  Don't Save or Cancel. Nothing is discarded without that answer.
+  it was read is overwritten only after the user chooses Overwrite. This
+  also holds for text restored by hot exit: its saved stamp is the one from
+  before the restart, so a file changed in between is caught as a conflict.
+- Closing a tab with unsaved changes always asks: Save, Don't Save or
+  Cancel. Closing the window asks too, unless hot exit is on (the
+  default), in which case the unsaved text is kept for the next start
+  instead. If keeping it fails, the window asks as usual.
+- **Unsaved text is stored locally.** With hot exit on, the text of a
+  modified document is copied to `state.db` 1.5 seconds after edits pause,
+  so a crash doesn't lose it, like an editor's swap file. It is not
+  encrypted, and it never leaves the machine. Saving the file, undoing back
+  to the saved text, or choosing Don't Save deletes the copy. Turning off
+  `hotExit` in the settings stops these copies. A running copy of Saras
+  deletes only the backups it wrote or restored, so two running copies
+  can't delete each other's.
+- Settings are a JSON file the user edits. Unknown keys and out-of-range
+  values are refused with an error, and the previous settings stay in
+  place. The palette's toggles rewrite only that file, atomically, and not
+  while it has unsaved changes in a tab.
+- Folder search and quick open read only the open folder, honour
+  `.gitignore`, skip hidden files unless `includeHiddenFiles` is set, and
+  skip files over 32 MiB. Regular expressions are compiled with a size
+  limit, so a pathological pattern is refused rather than hanging.
 - A file decoded with replacement characters, or one the user can't write,
   opens read-only, and saving it back to the same path is refused.
 - Files over 32 MiB open in a read-only viewer.

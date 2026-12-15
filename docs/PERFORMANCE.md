@@ -242,6 +242,29 @@ as PSS after 2 s.
 - Memory is again measured under software rendering, so it is not settled
   against Mousepad.
 
+### Native app, second milestone (N2)
+
+N2 added settings, session restore, hot exit, search, quick open and the
+command palette. The same benchmark as N1 (same container, no window
+manager, warm cache, 5 runs, PSS after 2 s, its own empty
+`SARAS_NATIVE_HOME`):
+
+| File | N2 | N1 |
+|---|---|---|
+| 1 KB | 90 ms, 143 MB | 93 ms, 142 MB |
+| 10 MB | 131 ms, 176 MB | 134 ms, 188 MB |
+| 100 MB | 92 ms, 142 MB | 91 ms, 139 MB |
+
+- Reading `settings.json` and opening `state.db` happen before the window
+  opens; `app-ready` stayed at 8–20 ms.
+- A restored session reads only the active tab; the other tabs are read
+  when first shown. Restoring 200 tabs moved `first-paint` from about
+  90 ms to 107–118 ms, most of it drawing the tab bar.
+- Folder search over the small test folder took 1–2 ms; it hasn't been
+  measured on a large repository yet.
+- Unsaved text is backed up 1.5 s after typing pauses, on a background
+  thread, so the copy doesn't block typing.
+
 ### Diagrams (Phase 4)
 
 Debug app in the real webview, single runs, wall clock over WebDriver

@@ -14,7 +14,8 @@ use std::path::{Path, PathBuf};
 
 /// How a file was stored on disk, kept so that saving writes it back the
 /// same way.
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize)]
+#[serde(rename_all = "camelCase")]
 pub struct FileFormat {
     pub encoding: TextEncoding,
     pub has_bom: bool,
@@ -168,6 +169,50 @@ pub fn language_for(path: &Path) -> &'static str {
 }
 
 /// A user-facing name for the status bar.
+/// Every language name `language_for` returns.
+const LANGUAGES: &[&str] = &[
+    "rust",
+    "javascript",
+    "typescript",
+    "tsx",
+    "json",
+    "python",
+    "go",
+    "c",
+    "cpp",
+    "csharp",
+    "java",
+    "kotlin",
+    "ruby",
+    "php",
+    "swift",
+    "scala",
+    "lua",
+    "zig",
+    "elixir",
+    "bash",
+    "sql",
+    "html",
+    "css",
+    "markdown",
+    "toml",
+    "yaml",
+    "proto",
+    "graphql",
+    "diff",
+    "make",
+    "cmake",
+];
+
+/// A stored language name back as the static name (plain text if unknown).
+pub fn language_for_name(name: &str) -> &'static str {
+    LANGUAGES
+        .iter()
+        .copied()
+        .find(|l| *l == name)
+        .unwrap_or("text")
+}
+
 pub fn language_label(language: &str) -> &'static str {
     match language {
         "rust" => "Rust",

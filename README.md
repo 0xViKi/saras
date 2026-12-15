@@ -97,6 +97,29 @@ TypeScript and CodeMirror 6.
   - Mermaid blocks and linked diagram files drawn inside the Markdown
     preview.
 
+## Native app (in progress)
+
+`apps/native` is the native rebuild on GPUI ([ADR 0006](docs/adr/0006-native-gpui-app.md)),
+which opens files in about 0.1 s. It already has an editor with syntax
+highlighting, tabs, an explorer, encoding-preserving saves with conflict
+checks, a large-file viewer, session restore with hot exit, live settings,
+themes, find and replace, folder search, quick open and a command palette.
+See the [roadmap](docs/ROADMAP.md) for what's missing.
+
+| Key | Action |
+|---|---|
+| Ctrl+P | Go to file (type `:` and a number to go to a line) |
+| Ctrl+Shift+P or F1 | Command palette |
+| Ctrl+F / Ctrl+H | Find / replace in the file |
+| Ctrl+Shift+F | Search the folder |
+| Ctrl+G | Go to line |
+| Ctrl+, | Open settings |
+| Alt+Z | Toggle word wrap |
+| Ctrl+B | Show or hide the sidebar |
+| Ctrl+O, Ctrl+K Ctrl+O, Ctrl+N | Open file, open folder, new file |
+| Ctrl+S, Ctrl+Shift+S, Ctrl+W | Save, save as, close tab |
+| Ctrl+Tab, Ctrl+Shift+Tab | Next and previous tab |
+
 ## Quick start
 
 ```bash

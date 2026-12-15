@@ -20,6 +20,12 @@ ropey = "=2.0.0-beta.1"
 saras-core = { path = "../../crates/core" }
 saras-file-service = { path = "../../crates/file-service" }
 saras-large-file = { path = "../../crates/large-file" }
+saras-persistence = { path = "../../crates/persistence" }
+saras-search = { path = "../../crates/search" }
+saras-workspace = { path = "../../crates/workspace" }
+dirs = "6"
+serde = { version = "1.0", features = ["derive"] }
+serde_json = "1.0"
 
 [dev-dependencies]
 tempfile = "3"
