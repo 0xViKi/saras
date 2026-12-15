@@ -39,7 +39,12 @@ The Tauri app stays as it is until the native app reaches parity.
 | N3 | Terminal panel (PTY plus VT emulation), Git panel (stage, commit, diff, branches, fetch/pull/push, trust check), language servers (diagnostics, Problems list, completion, hover, Go to Definition) | **Done** (Linux tested) |
 | N4 | AI assistant: providers from the settings (OpenAI, Anthropic, Gemini, Ollama, OpenAI-compatible), keys in the OS credential store, consent per address, context chips with preview (selection, file, problems, terminal), 15 actions, streaming with Stop, reviewed apply with Undo and Revert | **Done** (Linux tested) |
 | N5 | Markdown preview beside the editor (live, with Mermaid blocks drawn), Mermaid flowcharts and sequence diagrams drawn natively (`saras-diagram`) with SVG export, and a whiteboard for `.sboard` files (`saras-board`): shapes, arrows, text, free drawing, colours, undo, Mermaid to board; both crates build for WebAssembly (ADR 0007) | **Done** (Linux tested) |
-| N6 | Parity check, Windows testing, packaging; remove the Tauri desktop shell (the React packages stay for the web client) | Planned |
+| N6 | Parity check ([PARITY.md](PARITY.md)), then close the gaps the owner chose, Windows build, packaging, and removal of the Tauri desktop shell (the React packages stay for the web client) | **In progress** |
+| N6a | Files and tabs: explorer file operations, file watcher and reload, drag and drop, tab pin/reorder/close others/reopen closed, auto save | Planned |
+| N6b | Editor: split groups, go to symbol and outline, Vim and Emacs keymaps, shortcuts editor, encoding and language pickers | Planned |
+| N6c | Tools: hex viewer, developer tools, file comparison, external formatter | Planned |
+| N6d | Language server rename, references, symbols and formatting; Git history, gutter markers and decorations | Planned |
+| N6e | Windows packaging details, Linux and Windows package scripts, Tauri desktop shell removed | Planned |
 
 ## Sharing and sync (ADR 0008)
 
