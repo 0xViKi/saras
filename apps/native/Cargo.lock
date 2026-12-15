@@ -6141,18 +6141,31 @@ dependencies = [
 ]
 
 [[package]]
+name = "saras-lsp"
+version = "0.1.0"
+dependencies = [
+ "saras-core",
+ "serde",
+ "tracing",
+ "ts-rs",
+]
+
+[[package]]
 name = "saras-native"
 version = "0.1.0"
 dependencies = [
  "alacritty_terminal",
+ "anyhow",
  "dirs 6.0.0",
  "futures",
  "gpui-kit",
+ "lsp-types",
  "ropey",
  "saras-core",
  "saras-file-service",
  "saras-git",
  "saras-large-file",
+ "saras-lsp",
  "saras-persistence",
  "saras-search",
  "saras-terminal",

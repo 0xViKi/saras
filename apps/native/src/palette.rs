@@ -6,7 +6,7 @@
 //! `:` goes to a line instead.
 
 use crate::workbench::*;
-use gpui_kit::component::input::{Replace, Search};
+use gpui_kit::component::input::{GoToDefinition, Replace, Search, ShowCompletions, ShowHover};
 use gpui_kit::{Action, SharedString};
 use std::path::{Path, PathBuf};
 
@@ -78,6 +78,12 @@ pub fn commands() -> Vec<Cmd> {
         cmd!("Git: Pull", GitPull),
         cmd!("Git: Push", GitPush),
         cmd!("Git: Switch Branch…", GitSwitchBranch),
+        cmd!("Language Server: Start", LspStart),
+        cmd!("Language Server: Stop All", LspStop),
+        cmd!("Problems: Show", ShowProblems),
+        cmd!("Go to Definition", GoToDefinition, editor "F12"),
+        cmd!("Show Hover", ShowHover, editor "Ctrl+K Ctrl+I"),
+        cmd!("Trigger Suggest", ShowCompletions, editor "Ctrl+Space"),
         cmd!("Quit", Quit),
     ]
 }

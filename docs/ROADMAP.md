@@ -36,7 +36,7 @@ The Tauri app stays as it is until the native app reaches parity.
 |---|---|---|
 | N1 | Core editor: open/edit/save with encodings, line endings and conflict checks; tabs; explorer; status bar; unsaved-changes prompts; large-file viewer; command-line open; `SARAS_PERF` | **Done** (Linux tested) |
 | N2 | Session restore and hot exit (with crash backups), settings file applied live, light/dark/system theme, find and replace in a file, folder search, command palette, quick open with recent files, go to line | **Done** (Linux tested) |
-| N3 | Terminal, Git, language servers | Planned |
+| N3 | Terminal panel (PTY plus VT emulation), Git panel (stage, commit, diff, branches, fetch/pull/push, trust check), language servers (diagnostics, Problems list, completion, hover, Go to Definition) | **Done** (Linux tested) |
 | N4 | AI assistant (existing `saras-ai` and `saras-secrets` crates) | Planned |
 | N5 | Native Markdown preview, native Mermaid subset (flowchart, sequence) and native whiteboard, from shared Rust crates (ADR 0007) | Planned |
 | N6 | Parity check, Windows testing, packaging; remove the Tauri desktop shell (the React packages stay for the web client) | Planned |
@@ -50,10 +50,30 @@ The Tauri app stays as it is until the native app reaches parity.
 | S3 | Web client from the existing React and CodeMirror code: live editing, guest names and cursors, search in a linked set, comments, diagrams and whiteboards through WebAssembly, owner-only AI (off by default) | Planned |
 | S4 | GPUI desktop sync client: mark a folder as shared, background sync, live collaboration in the editor, link management | Planned |
 
+### Known limitations of N3
+
+- Terminal: no IME composition, no mouse reporting to programs (mouse
+  wheel scrolls, or sends arrow keys in full-screen programs), no URL
+  detection, no search in the scrollback, and a fixed panel height of
+  280 px. Wide characters can be slightly misaligned if the font has no
+  glyph for them. Ctrl+letter keys go to the shell while it has focus; use
+  Ctrl+Shift+P for commands.
+- Git: no line-level staging, no stash, merge-conflict editor, blame or
+  history view. A diff tab is a snapshot; it doesn't update. The status
+  refreshes on save, on panel open and after Git commands, not when files
+  change on disk.
+- Language servers: text is sent in full (not incremental) 300 ms after
+  typing pauses, which is slow for very large files. No rename, code
+  actions, formatting, signature help, references or symbol search yet.
+  Completion snippets are inserted as plain text. Diagnostics of files
+  that are not open show in the Problems list but not in an editor until
+  the file opens.
+- Tested with pyright only (on Linux, X11, software rendering).
+
 ### Known limitations of N2
 
-- No split views, Vim/Emacs keymaps, keybinding editor, terminal, Git, LSP
-  or AI yet.
+- No split views, Vim/Emacs keymaps, keybinding editor or AI yet (terminal,
+  Git and language servers came in N3).
 - Folder search can't replace across files; replace works within one file
   (Ctrl+H).
 - Settings live in one user file (`settings.json`); there are no

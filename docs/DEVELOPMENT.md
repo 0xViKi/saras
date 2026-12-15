@@ -68,6 +68,11 @@ Without a window manager (for example a bare Xvfb), GPUI windows are never
 active, and the editor then draws no cursor or selection. Run a small
 window manager such as openbox when checking those by screenshot.
 
+To try the language-server support, install any server on PATH (for
+example `pyright-langserver` with `npm install -g pyright`), open a folder
+with a matching file, and run "Language Server: Start" from the command
+palette. The Git panel needs `git` on PATH (or `gitPath` in the settings).
+
 ## Common tasks
 
 Install dependencies:

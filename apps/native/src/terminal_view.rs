@@ -661,8 +661,7 @@ impl Render for TerminalView {
         let mode = content.mode;
         let cursor = content.cursor;
         let rows = t.screen_lines();
-        let mut lines: Vec<StyledLine> =
-            (0..rows).map(|_| (String::new(), Vec::new())).collect();
+        let mut lines: Vec<StyledLine> = (0..rows).map(|_| (String::new(), Vec::new())).collect();
 
         for item in content.display_iter {
             let row = (item.point.line.0 + offset) as usize;

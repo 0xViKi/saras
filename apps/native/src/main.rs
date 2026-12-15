@@ -9,6 +9,7 @@ mod document;
 mod fuzzy;
 mod git_panel;
 mod large_view;
+mod lsp_client;
 mod palette;
 mod perf;
 mod search_panel;

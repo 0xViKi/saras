@@ -5,7 +5,9 @@
 //! the settings that differ. A file that doesn't parse leaves the previous
 //! settings in place and reports the error.
 
+use crate::lsp_client::{check_command, ServerSetting};
 use serde::{Deserialize, Serialize};
+use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Default)]
@@ -47,6 +49,13 @@ pub struct Settings {
     pub terminal_shell_args: Vec<String>,
     /// The git program: empty to find it on PATH, else an absolute path.
     pub git_path: String,
+    /// Changes to the built-in language servers, and extra servers, by id:
+    /// `{ "rust-analyzer": { "command": "/opt/ra" }, "pylsp": { "enabled":
+    /// false }, "my-lsp": { "command": "mylsp", "languages": ["ruby"] } }`.
+    pub lsp_servers: BTreeMap<String, ServerSetting>,
+    /// Start a language server when a file of its language opens, instead
+    /// of only on "Language Server: Start".
+    pub lsp_auto_start: bool,
 }
 
 impl Default for Settings {
@@ -66,6 +75,8 @@ impl Default for Settings {
             terminal_shell: String::new(),
             terminal_shell_args: Vec::new(),
             git_path: String::new(),
+            lsp_servers: BTreeMap::new(),
+            lsp_auto_start: false,
         }
     }
 }
@@ -102,6 +113,11 @@ impl Settings {
                 "gitPath must be empty or an absolute path, not {}",
                 s.git_path
             ));
+        }
+        for (id, server) in &s.lsp_servers {
+            if let Some(c) = &server.command {
+                check_command(c).map_err(|e| format!("lspServers.{id}: {e}"))?;
+            }
         }
         Ok(s)
     }
@@ -169,6 +185,9 @@ mod tests {
         assert!(Settings::parse(r#"{ "terminalShell": "./sh" }"#).is_err());
         assert!(Settings::parse(r#"{ "gitPath": "bin/git" }"#).is_err());
         assert!(Settings::parse(r#"{ "terminalShell": "zsh" }"#).is_ok());
+        assert!(Settings::parse(r#"{ "lspServers": { "x": { "command": "a/b" } } }"#).is_err());
+        assert!(Settings::parse(r#"{ "lspServers": { "x": { "cmd": "ab" } } }"#).is_err());
+        assert!(Settings::parse(r#"{ "lspServers": { "x": { "command": "ab" } } }"#).is_ok());
     }
 
     #[test]

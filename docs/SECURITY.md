@@ -298,8 +298,32 @@ search results, and restores the tabs of the last session.
 - A file decoded with replacement characters, or one the user can't write,
   opens read-only, and saving it back to the same path is refused.
 - Files over 32 MiB open in a read-only viewer.
-- Opening a file never runs anything. The native app has no terminal, Git,
-  language servers or AI yet.
+- Opening a file never runs anything. The native app has no AI yet.
+- **Terminal.** A shell starts only on Toggle Terminal, New Terminal or
+  Run Selected Text, never from a restored session. The program is the
+  system default shell, a shell id from the system list, or an absolute
+  path in `terminalShell` (a relative path is refused). Programs in the
+  terminal cannot read or write the clipboard (OSC 52 is off) and their
+  colour and size queries are not answered. Every shell is killed when the
+  window closes.
+- **Git.** The same rules as the Tauri app (see "Git" above): before any
+  other command, the repository's local config is read, and a repository
+  with risky keys runs no Git command until the user chooses Trust
+  Repository. The choice is kept in `state.db`. `gitPath` must be empty
+  (find git on PATH) or an absolute path. Fetch, pull and push run only
+  when the user asks and can be stopped. Discard asks first and is not
+  offered for untracked files, so Saras never deletes a file through Git.
+- **Language servers.** A server starts only on "Language Server: Start",
+  unless `lspAutoStart` is on. Its program is a name on PATH or an absolute
+  path (`lspServers` refuses relative paths). The server runs in the open
+  folder (or the file's folder). At most 16 run at once, messages over
+  64 MB are refused, and all are killed when the window closes.
+  `workspace/applyEdit` is always refused: a server never changes text on
+  its own. Hover text is shown as Markdown by the editor; links in it are
+  not followed automatically.
+- `terminalShell`, `terminalShellArgs`, `gitPath`, `lspServers` and
+  `lspAutoStart` are in the user's own settings file; there are no
+  per-folder settings, so opening a folder can never choose a program.
 - The `SARAS_PERF` log has the same format and rules as the Tauri app's:
   timings only, never paths or contents.
 

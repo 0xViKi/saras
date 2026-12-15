@@ -11,7 +11,10 @@ use crate::search_panel::{OpenMatch, SearchEvent, SearchPanel, SearchRequest, Se
 use crate::session::{self, RecoveryMeta, Session, StateStore, TabState};
 use crate::settings::{self, Settings, ThemeChoice};
 use gpui_kit::component::command::{Command, CommandItem, CommandState};
-use gpui_kit::component::input::{Editor, EditorState, InputEvent, Position, RopeExt, TabSize};
+use gpui_kit::component::input::{
+    Editor, EditorState, GoToDefinition, InputEvent, Position, RopeExt, ShowCompletions, ShowHover,
+    TabSize,
+};
 use gpui_kit::component::tab::{Tab, TabBar};
 use gpui_kit::component::{ActiveTheme as _, Disableable as _, IndexPath, Theme, ThemeMode};
 use gpui_kit::prelude::*;
@@ -26,8 +29,10 @@ use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 mod git;
+mod lsp;
 pub use git::BranchItem;
 mod terminal;
+use lsp::LspState;
 use saras_terminal::TerminalManager;
 use terminal::TerminalPanel;
 
@@ -66,7 +71,10 @@ actions!(
         GitFetch,
         GitPull,
         GitPush,
-        GitSwitchBranch
+        GitSwitchBranch,
+        LspStart,
+        LspStop,
+        ShowProblems
     ]
 );
 
@@ -98,6 +106,11 @@ pub fn bind_keys(cx: &mut App) {
         KeyBinding::new("ctrl-q", Quit, NOT_TERMINAL),
         KeyBinding::new("ctrl-`", ToggleTerminal, None),
         KeyBinding::new("ctrl-shift-g", ShowGit, None),
+        KeyBinding::new("ctrl-shift-m", ShowProblems, None),
+        // Language server features in the editor.
+        KeyBinding::new("f12", GoToDefinition, Some("Input")),
+        KeyBinding::new("ctrl-space", ShowCompletions, Some("Input")),
+        KeyBinding::new("ctrl-k ctrl-i", ShowHover, Some("Input")),
         KeyBinding::new("ctrl-shift-`", NewTerminal, None),
         // Some keyboard layouts report the shifted key instead.
         KeyBinding::new("ctrl-~", NewTerminal, None),
@@ -188,6 +201,8 @@ struct TextDoc {
     backed_up: bool,
     /// Pending backup, started by an edit.
     backup_task: Option<Task<()>>,
+    /// The language server that knows this document.
+    lsp: Option<lsp::Attached>,
     _changes: Subscription,
 }
 
@@ -338,6 +353,10 @@ enum Overlay {
         all: Vec<saras_git::GitBranch>,
         items: Vec<git::BranchItem>,
     },
+    Problems {
+        state: Entity<CommandState>,
+        items: Vec<lsp::Problem>,
+    },
 }
 
 impl Overlay {
@@ -345,7 +364,8 @@ impl Overlay {
         match self {
             Overlay::Commands(s)
             | Overlay::Quick { state: s, .. }
-            | Overlay::Branches { state: s, .. } => s,
+            | Overlay::Branches { state: s, .. }
+            | Overlay::Problems { state: s, .. } => s,
         }
     }
 }
@@ -383,6 +403,7 @@ pub struct Workbench {
     awaiting_paint: bool,
     terminal: TerminalPanel,
     git: Entity<GitPanel>,
+    lsp: LspState,
     _subscriptions: Vec<Subscription>,
 }
 
@@ -399,6 +420,7 @@ impl Workbench {
         let search = cx.new(|cx| SearchPanel::new(window, cx));
         let git_store = startup.state.clone();
         let git = cx.new(|cx| GitPanel::new(git_store, window, cx));
+        let (lsp, lsp_events) = LspState::new();
         let mut subscriptions = vec![
             cx.subscribe_in(
                 &search,
@@ -441,6 +463,7 @@ impl Workbench {
             awaiting_paint: false,
             terminal: TerminalPanel::new(),
             git,
+            lsp,
             _subscriptions: subscriptions,
         };
         for e in [startup.settings_error, startup.state_error]
@@ -449,6 +472,7 @@ impl Workbench {
         {
             this.flash(e);
         }
+        this.start_lsp_events(lsp_events, window, cx);
 
         let cli_folder = startup.paths.iter().any(|p| p.is_dir());
         if this.settings.restore_session {
@@ -1034,6 +1058,7 @@ impl Workbench {
             recovery_id: session::new_recovery_id(),
             backed_up: false,
             backup_task: None,
+            lsp: None,
             _changes: changes,
         }
     }
@@ -1067,6 +1092,7 @@ impl Workbench {
         if was_dirty != self.docs[ix].dirty() {
             self.persist_session(cx);
         }
+        self.lsp_edited(ix, cx);
         self.update_title(window, cx);
         cx.notify();
     }
@@ -1184,6 +1210,7 @@ impl Workbench {
             self.docs[ix].body = self.load_body(&path, line, column, window, cx);
         }
         self.active = Some(ix);
+        self.attach(ix, window, cx);
         self.focus_active(window, cx);
         self.update_title(window, cx);
         self.persist_session(cx);
@@ -1273,6 +1300,7 @@ impl Workbench {
             return;
         }
         self.discard_backup(ix);
+        self.detach(ix, cx);
         self.docs.remove(ix);
         self.active = match self.active {
             _ if self.docs.is_empty() => None,
@@ -1409,6 +1437,13 @@ impl Workbench {
                     }
                 }
                 self.discard_backup(ix);
+                if renamed {
+                    // The server may be another one, for another language.
+                    self.detach(ix, cx);
+                    self.attach(ix, window, cx);
+                } else {
+                    self.lsp_saved(ix, cx);
+                }
                 self.state.touch_recent(path, RecentKind::File);
                 self.flash(format!("Saved {}", path.display()));
                 self.git.update(cx, |g, cx| g.refresh(cx));
@@ -1471,7 +1506,7 @@ impl Workbench {
             .collect();
         if dirty.is_empty() {
             self.persist_session(cx);
-            self.kill_terminals();
+            self.kill_children();
             return true;
         }
         if self.hot_exit() {
@@ -1479,7 +1514,7 @@ impl Workbench {
             match self.backup_all_now(cx) {
                 Ok(()) => {
                     self.persist_session(cx);
-                    self.kill_terminals();
+                    self.kill_children();
                     return true;
                 }
                 Err(e) => self.flash(format!("Could not keep unsaved changes: {e}")),
@@ -1511,7 +1546,7 @@ impl Workbench {
                         }
                     }
                     this.persist_session(cx);
-                    this.kill_terminals();
+                    this.kill_children();
                     this.allow_close = true;
                     window.remove_window();
                 }
@@ -1532,7 +1567,7 @@ impl Workbench {
             }
             None => {
                 self.persist_session(cx);
-                self.kill_terminals();
+                self.kill_children();
                 self.allow_close = true;
                 window.remove_window();
             }
@@ -1739,6 +1774,13 @@ impl Workbench {
                     }
                 }
             }
+            Overlay::Problems { items, .. } => {
+                let item = items.get(row).cloned();
+                self.close_overlay(window, cx);
+                if let Some(p) = item {
+                    self.open_problem(p, window, cx);
+                }
+            }
             Overlay::Branches { items, .. } => {
                 let item = items.get(row).cloned();
                 self.close_overlay(window, cx);
@@ -1811,6 +1853,12 @@ impl Workbench {
                     .on_query(move |_, _, cx| {
                         let _ = weak.update(cx, |this, cx| this.refresh_quick_items(cx));
                     })
+            }
+            Overlay::Problems { items, .. } => {
+                let root = self.explorer.as_ref().map(|e| e.root.clone());
+                Command::new(&state)
+                    .items(items.iter().map(|p| lsp::problem_row(p, root.as_deref())))
+                    .placeholder("Filter problems")
             }
             Overlay::Branches { items, .. } => {
                 let weak = weak.clone();
@@ -2142,6 +2190,11 @@ impl Workbench {
             Some(Body::Diff(v, _)) => v.read(cx).status(),
             _ => String::new(),
         };
+        let mut right = right;
+        if let Some(name) = self.active_server_name() {
+            let (e, w) = self.active_problem_counts().unwrap_or((0, 0));
+            right = format!("✖ {e}  ⚠ {w}   {name}   {right}");
+        }
         let right = match self.git.read(cx).branch() {
             Some(b) if right.is_empty() => format!("⎇ {b}"),
             Some(b) => format!("⎇ {b}   {right}"),
@@ -2274,6 +2327,9 @@ impl Render for Workbench {
             .on_action(cx.listener(Self::run_selection))
             .on_action(cx.listener(Self::show_git))
             .on_action(cx.listener(Self::git_switch_branch))
+            .on_action(cx.listener(Self::lsp_start))
+            .on_action(cx.listener(Self::lsp_stop))
+            .on_action(cx.listener(Self::show_problems))
             .on_action(cx.listener(|this, _: &GitCommit, window, cx| this.git_commit(window, cx)))
             .on_action(
                 cx.listener(|this, _: &GitRefresh, _, cx| {

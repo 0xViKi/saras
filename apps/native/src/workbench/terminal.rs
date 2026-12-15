@@ -212,9 +212,10 @@ impl Workbench {
         cx.notify();
     }
 
-    /// Stop every shell. Called when the window closes.
-    pub(super) fn kill_terminals(&mut self) {
+    /// Stop every shell and language server. Called when the window closes.
+    pub(super) fn kill_children(&mut self) {
         self.terminal.manager.kill_all();
+        self.kill_language_servers();
     }
 
     pub(super) fn render_terminal_panel(&mut self, cx: &mut Context<Self>) -> Option<AnyElement> {
