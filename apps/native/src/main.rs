@@ -4,14 +4,17 @@
 //!
 //! Files open in tabs; a folder opens in the explorer.
 
+mod diff_view;
 mod document;
 mod fuzzy;
+mod git_panel;
 mod large_view;
 mod palette;
 mod perf;
 mod search_panel;
 mod session;
 mod settings;
+mod terminal_view;
 mod workbench;
 
 use gpui_kit::component::{Theme, ThemeMode};

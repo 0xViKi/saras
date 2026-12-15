@@ -67,6 +67,17 @@ pub fn commands() -> Vec<Cmd> {
         cmd!("Preferences: Dark Theme", ThemeDark),
         cmd!("Preferences: Light Theme", ThemeLight),
         cmd!("Preferences: Theme Follows System", ThemeSystem),
+        cmd!("Terminal: Toggle Terminal", ToggleTerminal),
+        cmd!("Terminal: New Terminal", NewTerminal),
+        cmd!("Terminal: Kill Terminal", KillTerminal),
+        cmd!("Terminal: Run Selected Text", RunSelectionInTerminal),
+        cmd!("Git: Show Source Control", ShowGit),
+        cmd!("Git: Commit", GitCommit),
+        cmd!("Git: Refresh", GitRefresh),
+        cmd!("Git: Fetch", GitFetch),
+        cmd!("Git: Pull", GitPull),
+        cmd!("Git: Push", GitPush),
+        cmd!("Git: Switch Branch…", GitSwitchBranch),
         cmd!("Quit", Quit),
     ]
 }

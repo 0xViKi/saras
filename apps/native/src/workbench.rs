@@ -1,7 +1,9 @@
 //! The main window: sidebar (explorer or folder search), tabs, editor,
 //! status bar, and the command palette / quick open overlay.
 
+use crate::diff_view::DiffView;
 use crate::document::{self, FileFormat, Opened, SaveError};
+use crate::git_panel::{GitEvent, GitPanel, Remote};
 use crate::large_view::LargeView;
 use crate::palette::{self, QuickItem, Target};
 use crate::perf::{self, Mark};
@@ -22,6 +24,12 @@ use std::hash::Hasher;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::time::{Duration, Instant};
+
+mod git;
+pub use git::BranchItem;
+mod terminal;
+use saras_terminal::TerminalManager;
+use terminal::TerminalPanel;
 
 actions!(
     saras,
@@ -47,32 +55,53 @@ actions!(
         ThemeDark,
         ThemeLight,
         ThemeSystem,
-        Quit
+        Quit,
+        ToggleTerminal,
+        NewTerminal,
+        KillTerminal,
+        RunSelectionInTerminal,
+        ShowGit,
+        GitCommit,
+        GitRefresh,
+        GitFetch,
+        GitPull,
+        GitPush,
+        GitSwitchBranch
     ]
 );
 
+/// Ctrl+letter keys that shells use (readline, nano, ...) go to the
+/// terminal when it has focus, not to the workbench.
+const NOT_TERMINAL: Option<&str> = Some("!Terminal");
+
 pub fn bind_keys(cx: &mut App) {
     cx.bind_keys([
-        KeyBinding::new("ctrl-o", OpenFile, None),
-        KeyBinding::new("ctrl-k ctrl-o", OpenFolder, None),
-        KeyBinding::new("ctrl-n", NewFile, None),
-        KeyBinding::new("ctrl-s", Save, None),
+        KeyBinding::new("ctrl-o", OpenFile, NOT_TERMINAL),
+        KeyBinding::new("ctrl-k ctrl-o", OpenFolder, NOT_TERMINAL),
+        KeyBinding::new("ctrl-n", NewFile, NOT_TERMINAL),
+        KeyBinding::new("ctrl-s", Save, NOT_TERMINAL),
         KeyBinding::new("ctrl-shift-s", SaveAs, None),
-        KeyBinding::new("ctrl-w", CloseTab, None),
+        KeyBinding::new("ctrl-w", CloseTab, NOT_TERMINAL),
         KeyBinding::new("ctrl-tab", NextTab, None),
         KeyBinding::new("ctrl-pagedown", NextTab, None),
         KeyBinding::new("ctrl-shift-tab", PrevTab, None),
         KeyBinding::new("ctrl-pageup", PrevTab, None),
-        KeyBinding::new("ctrl-b", ToggleExplorer, None),
+        KeyBinding::new("ctrl-b", ToggleExplorer, NOT_TERMINAL),
         KeyBinding::new("ctrl-shift-e", ShowExplorer, None),
         KeyBinding::new("ctrl-shift-f", FindInFolder, None),
         KeyBinding::new("ctrl-shift-p", CommandPalette, None),
         KeyBinding::new("f1", CommandPalette, None),
-        KeyBinding::new("ctrl-p", QuickOpen, None),
-        KeyBinding::new("ctrl-g", GoToLine, None),
+        KeyBinding::new("ctrl-p", QuickOpen, NOT_TERMINAL),
+        KeyBinding::new("ctrl-g", GoToLine, NOT_TERMINAL),
         KeyBinding::new("ctrl-,", OpenSettings, None),
         KeyBinding::new("alt-z", ToggleSoftWrap, None),
-        KeyBinding::new("ctrl-q", Quit, None),
+        KeyBinding::new("ctrl-q", Quit, NOT_TERMINAL),
+        KeyBinding::new("ctrl-`", ToggleTerminal, None),
+        KeyBinding::new("ctrl-shift-g", ShowGit, None),
+        KeyBinding::new("ctrl-shift-`", NewTerminal, None),
+        // Some keyboard layouts report the shifted key instead.
+        KeyBinding::new("ctrl-~", NewTerminal, None),
+        KeyBinding::new("ctrl-shift-~", NewTerminal, None),
     ]);
 }
 
@@ -165,6 +194,9 @@ struct TextDoc {
 enum Body {
     Text(TextDoc),
     Large(Entity<LargeView>),
+    /// Changes in one file, from the Git panel. Not saved in the session.
+    /// The tab has no path of its own, so it is never saved or reloaded.
+    Diff(Entity<DiffView>, PathBuf),
     Error(String),
     /// A tab restored from the last session, read when first shown.
     Pending {
@@ -181,6 +213,11 @@ struct Doc {
 
 impl Doc {
     fn title(&self) -> String {
+        if let Body::Diff(_, path) = &self.body {
+            let name = path.file_name().map(|n| n.to_string_lossy());
+            let name = name.unwrap_or_default();
+            return format!("{name} (diff)");
+        }
         match &self.path {
             Some(p) => p
                 .file_name()
@@ -296,12 +333,19 @@ enum Overlay {
         state: Entity<CommandState>,
         items: Vec<QuickItem>,
     },
+    Branches {
+        state: Entity<CommandState>,
+        all: Vec<saras_git::GitBranch>,
+        items: Vec<git::BranchItem>,
+    },
 }
 
 impl Overlay {
     fn state(&self) -> &Entity<CommandState> {
         match self {
-            Overlay::Commands(s) | Overlay::Quick { state: s, .. } => s,
+            Overlay::Commands(s)
+            | Overlay::Quick { state: s, .. }
+            | Overlay::Branches { state: s, .. } => s,
         }
     }
 }
@@ -310,6 +354,7 @@ impl Overlay {
 enum SidePanel {
     Explorer,
     Search,
+    Git,
 }
 
 // ---- workbench ----
@@ -336,6 +381,8 @@ pub struct Workbench {
     first_paint: bool,
     /// Command-line files still to be painted (for the timing log).
     awaiting_paint: bool,
+    terminal: TerminalPanel,
+    git: Entity<GitPanel>,
     _subscriptions: Vec<Subscription>,
 }
 
@@ -350,6 +397,8 @@ pub struct Startup {
 impl Workbench {
     pub fn new(startup: Startup, window: &mut Window, cx: &mut Context<Self>) -> Self {
         let search = cx.new(|cx| SearchPanel::new(window, cx));
+        let git_store = startup.state.clone();
+        let git = cx.new(|cx| GitPanel::new(git_store, window, cx));
         let mut subscriptions = vec![
             cx.subscribe_in(
                 &search,
@@ -360,6 +409,9 @@ impl Workbench {
             ),
             cx.subscribe(&search, |this, _, _: &SearchRequest, cx| {
                 this.run_search(cx)
+            }),
+            cx.subscribe_in(&git, window, |this, _, ev: &GitEvent, window, cx| {
+                this.on_git_event(ev, window, cx)
             }),
             cx.observe_window_appearance(window, |this, window, cx| {
                 if this.settings.theme == ThemeChoice::System {
@@ -387,6 +439,8 @@ impl Workbench {
             allow_close: false,
             first_paint: false,
             awaiting_paint: false,
+            terminal: TerminalPanel::new(),
+            git,
             _subscriptions: subscriptions,
         };
         for e in [startup.settings_error, startup.state_error]
@@ -536,7 +590,7 @@ impl Workbench {
                     path: doc.path.clone(),
                     ..Default::default()
                 },
-                Body::Error(_) => continue,
+                Body::Error(_) | Body::Diff(..) => continue,
             };
             if self.active == Some(ix) {
                 active = Some(tabs.len());
@@ -697,6 +751,7 @@ impl Workbench {
             Ok(s) => {
                 self.settings = s;
                 self.apply_settings(window, cx);
+                self.update_git_folder(cx);
                 self.flash("Settings applied.".into());
             }
             Err(e) => self.flash(format!("Settings not applied: {e}")),
@@ -1024,6 +1079,7 @@ impl Workbench {
                 self.state.touch_recent(&path, RecentKind::Folder);
                 self.file_index = None;
                 self.refresh_index(cx);
+                self.update_git_folder(cx);
                 self.persist_session(cx);
             }
             Err(e) => self.flash(format!("Could not open the folder: {e}")),
@@ -1148,6 +1204,10 @@ impl Workbench {
                 let focus = v.read(cx).focus.clone();
                 window.focus(&focus, cx);
             }
+            Some(Body::Diff(v, _)) => {
+                let focus = v.read(cx).focus.clone();
+                window.focus(&focus, cx);
+            }
             _ => window.focus(&self.focus, cx),
         }
     }
@@ -1236,6 +1296,7 @@ impl Workbench {
         match &self.docs[ix].body {
             Body::Text(t) => EntityKey::Entity(t.editor.entity_id()),
             Body::Large(v) => EntityKey::Entity(v.entity_id()),
+            Body::Diff(v, _) => EntityKey::Entity(v.entity_id()),
             Body::Error(_) | Body::Pending { .. } => EntityKey::Path(self.docs[ix].path.clone()),
         }
     }
@@ -1350,6 +1411,7 @@ impl Workbench {
                 self.discard_backup(ix);
                 self.state.touch_recent(path, RecentKind::File);
                 self.flash(format!("Saved {}", path.display()));
+                self.git.update(cx, |g, cx| g.refresh(cx));
                 self.update_title(window, cx);
                 self.persist_session(cx);
                 if path == settings::settings_path() {
@@ -1409,6 +1471,7 @@ impl Workbench {
             .collect();
         if dirty.is_empty() {
             self.persist_session(cx);
+            self.kill_terminals();
             return true;
         }
         if self.hot_exit() {
@@ -1416,6 +1479,7 @@ impl Workbench {
             match self.backup_all_now(cx) {
                 Ok(()) => {
                     self.persist_session(cx);
+                    self.kill_terminals();
                     return true;
                 }
                 Err(e) => self.flash(format!("Could not keep unsaved changes: {e}")),
@@ -1447,6 +1511,7 @@ impl Workbench {
                         }
                     }
                     this.persist_session(cx);
+                    this.kill_terminals();
                     this.allow_close = true;
                     window.remove_window();
                 }
@@ -1467,6 +1532,7 @@ impl Workbench {
             }
             None => {
                 self.persist_session(cx);
+                self.kill_terminals();
                 self.allow_close = true;
                 window.remove_window();
             }
@@ -1673,6 +1739,13 @@ impl Workbench {
                     }
                 }
             }
+            Overlay::Branches { items, .. } => {
+                let item = items.get(row).cloned();
+                self.close_overlay(window, cx);
+                if let Some(item) = item {
+                    self.git.update(cx, |g, cx| g.switch_branch(item, cx));
+                }
+            }
             Overlay::Quick { items, .. } => match items.get(row).cloned() {
                 Some(QuickItem::File { path, .. }) => {
                     self.close_overlay(window, cx);
@@ -1737,6 +1810,17 @@ impl Workbench {
                     .placeholder("Go to file (type : to go to a line)")
                     .on_query(move |_, _, cx| {
                         let _ = weak.update(cx, |this, cx| this.refresh_quick_items(cx));
+                    })
+            }
+            Overlay::Branches { items, .. } => {
+                let weak = weak.clone();
+                Command::new(&state)
+                    .filterable(false)
+                    .highlight_matches(false)
+                    .items(items.iter().map(git::branch_row))
+                    .placeholder("Switch to a branch, or type a new branch name")
+                    .on_query(move |_, _, cx| {
+                        let _ = weak.update(cx, |this, cx| this.refresh_branch_items(cx));
                     })
             }
         }
@@ -1878,10 +1962,20 @@ impl Workbench {
                     this.search.update(cx, |s, cx| s.focus(window, cx));
                     cx.notify();
                 })),
+            )
+            .child(
+                header_tab("tab-git", "GIT".into(), SidePanel::Git, self.side_panel).on_click(
+                    cx.listener(|this, _, _, cx| {
+                        this.side_panel = SidePanel::Git;
+                        this.git.update(cx, |g, cx| g.refresh(cx));
+                        cx.notify();
+                    }),
+                ),
             );
         let body = match self.side_panel {
             SidePanel::Explorer => self.render_explorer(cx),
             SidePanel::Search => self.search.clone().into_any_element(),
+            SidePanel::Git => self.git.clone().into_any_element(),
         };
         div()
             .w(px(280.0))
@@ -1989,6 +2083,7 @@ impl Workbench {
                 .h_full()
                 .into_any_element(),
             Some(Body::Large(v)) => v.clone().into_any_element(),
+            Some(Body::Diff(v, _)) => v.clone().into_any_element(),
             Some(Body::Error(e)) => div()
                 .p_4()
                 .child(format!("Could not open this file: {e}"))
@@ -2044,7 +2139,13 @@ impl Workbench {
                 parts.join("   ")
             }
             Some(Body::Large(v)) => v.read(cx).status(),
+            Some(Body::Diff(v, _)) => v.read(cx).status(),
             _ => String::new(),
+        };
+        let right = match self.git.read(cx).branch() {
+            Some(b) if right.is_empty() => format!("⎇ {b}"),
+            Some(b) => format!("⎇ {b}   {right}"),
+            None => right,
         };
         (left, right)
     }
@@ -2139,6 +2240,7 @@ impl Render for Workbench {
         let tabs = (!self.docs.is_empty()).then(|| self.render_tabs(cx));
         let body = self.render_body(cx);
         let overlay = self.render_overlay(cx);
+        let terminal = self.render_terminal_panel(cx);
         let theme = cx.theme();
         div()
             .id("workbench")
@@ -2166,6 +2268,21 @@ impl Render for Workbench {
             .on_action(cx.listener(Self::theme_light))
             .on_action(cx.listener(Self::theme_system))
             .on_action(cx.listener(Self::quit))
+            .on_action(cx.listener(Self::toggle_terminal))
+            .on_action(cx.listener(Self::new_terminal))
+            .on_action(cx.listener(Self::kill_terminal))
+            .on_action(cx.listener(Self::run_selection))
+            .on_action(cx.listener(Self::show_git))
+            .on_action(cx.listener(Self::git_switch_branch))
+            .on_action(cx.listener(|this, _: &GitCommit, window, cx| this.git_commit(window, cx)))
+            .on_action(
+                cx.listener(|this, _: &GitRefresh, _, cx| {
+                    this.git.update(cx, |g, cx| g.refresh(cx))
+                }),
+            )
+            .on_action(cx.listener(|this, _: &GitFetch, _, cx| this.git_remote(Remote::Fetch, cx)))
+            .on_action(cx.listener(|this, _: &GitPull, _, cx| this.git_remote(Remote::Pull, cx)))
+            .on_action(cx.listener(|this, _: &GitPush, _, cx| this.git_remote(Remote::Push, cx)))
             .relative()
             .size_full()
             .flex()
@@ -2180,7 +2297,8 @@ impl Render for Workbench {
                         .flex()
                         .flex_col()
                         .children(tabs)
-                        .child(div().flex_1().min_h_0().child(body)),
+                        .child(div().flex_1().min_h_0().child(body))
+                        .children(terminal),
                 ),
             )
             .child(

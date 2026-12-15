@@ -58,6 +58,8 @@ pub struct Recovered {
 
 /// The database, shared with background writers. `None` when it couldn't
 /// be opened: the app still works, without session and hot exit.
+const GIT_TRUST_SCOPE: &str = "native:git-trust";
+
 #[derive(Clone)]
 pub struct StateStore {
     store: Option<Arc<Store>>,
@@ -81,6 +83,30 @@ impl StateStore {
                 Some(format!("Session and unsaved-change backups are off: {e}")),
             ),
         }
+    }
+
+    /// Git directories the user chose to trust despite risky local config.
+    pub fn trusted_git_dirs(&self) -> Vec<String> {
+        self.store
+            .as_ref()
+            .and_then(|s| s.settings(GIT_TRUST_SCOPE).ok().flatten())
+            .and_then(|v| v.get("gitDirs").cloned())
+            .and_then(|v| serde_json::from_value(v).ok())
+            .unwrap_or_default()
+    }
+
+    pub fn trust_git_dir(&self, git_dir: &str) -> Result<(), String> {
+        let store = self
+            .store
+            .as_ref()
+            .ok_or("the state database is not open, so the choice cannot be kept")?;
+        let mut dirs = self.trusted_git_dirs();
+        if !dirs.iter().any(|d| d == git_dir) {
+            dirs.push(git_dir.to_string());
+        }
+        store
+            .put_settings(GIT_TRUST_SCOPE, &serde_json::json!({ "gitDirs": dirs }))
+            .map_err(|e| e.to_string())
     }
 
     pub fn none() -> Self {
