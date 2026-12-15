@@ -1,0 +1,15 @@
+[package]
+name = "saras-gpui-viewer"
+description = "Prototype: a native GPUI window that opens a large text file through saras-large-file"
+version = "0.0.0"
+edition = "2021"
+license = "Apache-2.0"
+publish = false
+
+# Standalone: kept out of the main workspace so GPUI does not slow its builds.
+[workspace]
+
+[dependencies]
+gpui = "0.3.0"
+gpui_platform = { version = "0.3.0", features = ["x11", "wayland"] }
+saras-large-file = { path = "../../crates/large-file" }

@@ -1,0 +1,4 @@
+[toolchain]
+# GPUI tracks the latest stable Rust; the main workspace stays on its own toolchain.
+channel = "1.100.1"
+profile = "minimal"

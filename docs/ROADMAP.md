@@ -1,5 +1,20 @@
 # Roadmap and current limitations
 
+## Product direction
+
+Saras is a notepad on steroids: a fast editor for plain files on disk,
+with developer tools added on top. It is not a hierarchical notes app in
+the style of CherryTree. Concretely:
+
+- The unit is an ordinary file on disk, in its own encoding and line
+  endings. There is no notes database, node tree or proprietary format
+  that files must be imported into.
+- Opening a file must stay at least as fast as the lightweight editors
+  (Notepad, Notepad++, Mousepad, gedit). Every feature is measured
+  against that, and features that would slow start-up load only when used.
+- Folders are opened as they are on disk; the explorer shows the real
+  directory tree.
+
 ## Phases
 
 | Phase | Scope | Status |
@@ -9,8 +24,56 @@
 | 2 | Editor: CodeMirror setup, languages, editor options, completion and snippets, navigation, find and workspace search/replace, editor groups and vertical tabs, VS Code / Vim / Emacs keymaps, keybinding editor, workspace settings | **Done** (Linux tested) |
 | 3 | Performance and developer tools: large-file mode, hex view and encoding inspector, integrated terminal, Git, language servers (LSP) and Problems panel, formatting and minification, developer utilities, Markdown preview, file comparison | **Done** (Linux tested) |
 | 4 | AI assistant (OpenAI, Anthropic, Gemini, Ollama, OpenAI-compatible; keys in the OS credential store; context sharing; reviewed, revertible changes), Mermaid previews and export, Excalidraw whiteboards, diagram templates, Mermaid to whiteboard, diagrams in Markdown | **Done** (Linux tested) |
-| 5 | Web app (Axum + PostgreSQL) and real-time collaboration | Planned |
+| 5 | Replaced by the sharing phases S1–S4 below (ADR 0008) | Replaced |
 | 6 | Hardening: plugin permissions, packaging, auto-update, accessibility and security review | Planned |
+
+## Native rebuild (ADR 0006)
+
+The desktop app is being rebuilt as a native GPUI program in `apps/native`.
+The Tauri app stays as it is until the native app reaches parity.
+
+| Step | Scope | Status |
+|---|---|---|
+| N1 | Core editor: open/edit/save with encodings, line endings and conflict checks; tabs; explorer; status bar; unsaved-changes prompts; large-file viewer; command-line open; `SARAS_PERF` | **Done** (Linux tested) |
+| N2 | Session restore and hot exit (with crash backups), settings file applied live, light/dark/system theme, find and replace in a file, folder search, command palette, quick open with recent files, go to line | **Done** (Linux tested) |
+| N3 | Terminal, Git, language servers | Planned |
+| N4 | AI assistant (existing `saras-ai` and `saras-secrets` crates) | Planned |
+| N5 | Native Markdown preview, native Mermaid subset (flowchart, sequence) and native whiteboard, from shared Rust crates (ADR 0007) | Planned |
+| N6 | Parity check, Windows testing, packaging; remove the Tauri desktop shell (the React packages stay for the web client) | Planned |
+
+## Sharing and sync (ADR 0008)
+
+| Step | Scope | Status |
+|---|---|---|
+| S1 | Sync server (Axum, PostgreSQL, Docker): owner accounts and owner keys, shared folders, `yrs` CRDT sync, note history with restore | Planned |
+| S2 | Links: one note or a selected set, edit or view, PIN or password, expiry, stop, many links per note, bulk make/change/stop | Planned |
+| S3 | Web client from the existing React and CodeMirror code: live editing, guest names and cursors, search in a linked set, comments, diagrams and whiteboards through WebAssembly, owner-only AI (off by default) | Planned |
+| S4 | GPUI desktop sync client: mark a folder as shared, background sync, live collaboration in the editor, link management | Planned |
+
+### Known limitations of N2
+
+- No split views, Vim/Emacs keymaps, keybinding editor, terminal, Git, LSP
+  or AI yet.
+- Folder search can't replace across files; replace works within one file
+  (Ctrl+H).
+- Settings live in one user file (`settings.json`); there are no
+  per-folder settings and no settings UI. The palette's toggles rewrite
+  that file with its keys in a fixed layout.
+- The explorer can open files and expand folders, but it can't create,
+  rename or delete, and it doesn't watch for changes. Quick open re-lists
+  the folder each time it opens, capped at 200,000 files.
+- The large-file viewer (over 32 MiB) is read-only. The Tauri app can edit
+  large files.
+- Binary files are refused; there is no hex viewer.
+- On Linux, Open, Open Folder and Save As need the XDG desktop portal. Without
+  it, the status bar shows the error.
+- A changed file on disk is noticed only when you save, not when it
+  changes.
+- Status messages (including a settings error) show for 4 seconds.
+- The built-in prompt dialog doesn't wrap text, so prompt messages are kept
+  short.
+- Tested on Linux (X11, software rendering) only. Windows and Wayland are
+  untested.
 
 ## Known limitations of Phase 4
 

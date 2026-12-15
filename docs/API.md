@@ -25,7 +25,8 @@ enough.
 
 | Command | Arguments | Returns | Notes |
 |---|---|---|---|
-| `bootstrap` | – | `Bootstrap` | Global settings, user keybindings, session, recovery entries, recent folders and files, platform, path separator. One round trip at startup. |
+| `bootstrap` | – | `Bootstrap` | Global settings, user keybindings, session, recovery entries, recent folders and files, platform, path separator, the paths named on the command line (`startup`: already granted, plus the refused ones with a reason; returned to the first call only), and whether the `SARAS_PERF` timing log is on. One round trip at startup. |
+| `perf_mark` | `mark: PerfMark` | – | Adds a front-end mark (`first-paint`, `ready`, `files-painted`) to the timing log. Any other value is rejected or ignored; nothing is written when the log is off. |
 
 ## Files
 

@@ -52,11 +52,17 @@ pub struct Bootstrap {
     pub recent_files: Vec<RecentPath>,
     pub platform: String,
     pub path_separator: String,
+    /// Files and folders named on the command line (already granted).
+    pub startup: crate::startup::StartupPaths,
+    /// Whether the start-up timing log is on (`SARAS_PERF`).
+    pub perf: bool,
 }
 
 #[tauri::command]
 pub async fn bootstrap(state: State<'_, AppState>) -> CmdResult<Bootstrap> {
+    crate::perf::mark(crate::perf::PerfMark::Bootstrap);
     let store = state.store.clone();
+    let startup = state.take_startup();
     blocking(move || {
         Ok(Bootstrap {
             settings: store.settings("global")?,
@@ -67,6 +73,8 @@ pub async fn bootstrap(state: State<'_, AppState>) -> CmdResult<Bootstrap> {
             recent_files: store.recent(RecentKind::File, 30)?,
             platform: std::env::consts::OS.to_string(),
             path_separator: std::path::MAIN_SEPARATOR.to_string(),
+            startup,
+            perf: crate::perf::enabled(),
         })
     })
     .await

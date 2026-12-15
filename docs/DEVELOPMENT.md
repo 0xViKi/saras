@@ -23,6 +23,51 @@ Install the Microsoft C++ Build Tools ("Desktop development with C++") and
 make sure the WebView2 runtime is present (it ships with Windows 10 21H2+
 and Windows 11). Windows builds have **not** been tested yet.
 
+## Native app (`apps/native`)
+
+The native GPUI app is its own Cargo workspace with its own toolchain
+(`apps/native/rust-toolchain.toml`, Rust 1.100.1, which rustup installs on
+first use). Build and test it from its folder:
+
+```bash
+cd apps/native
+cargo build --release
+cargo test
+cargo clippy --all-targets -- -D warnings
+```
+
+Run it with files or a folder to open:
+
+```bash
+apps/native/target/release/saras-native path/to/folder path/to/file.rs
+```
+
+Linux needs these extra packages for GPUI (X11 and Wayland):
+
+```bash
+sudo apt-get install -y libxkbcommon-x11-dev libxkbcommon-dev libwayland-dev libvulkan-dev
+```
+
+Open and Save As use the XDG desktop portal on Linux; without one (for
+example under a bare Xvfb), the status bar shows the error and the
+dialogs don't open. `SARAS_PERF` works as for the Tauri app, with the
+marks `main`, `app-ready`, `window-open`, `first-paint` and
+`files-painted`.
+
+The native app keeps `settings.json` and `state.db` (session, recent files,
+backups of unsaved text) in `~/.local/share/dev.saras.workstation/native/`
+on Linux and `%APPDATA%\dev.saras.workstation\native\` on Windows. Set
+`SARAS_NATIVE_HOME` to use another folder, for tests and benchmarks that
+mustn't touch your own session:
+
+```bash
+SARAS_NATIVE_HOME=/tmp/saras-test apps/native/target/release/saras-native
+```
+
+Without a window manager (for example a bare Xvfb), GPUI windows are never
+active, and the editor then draws no cursor or selection. Run a small
+window manager such as openbox when checking those by screenshot.
+
 ## Common tasks
 
 Install dependencies:
@@ -162,6 +207,20 @@ example:
 ```bash
 SARAS_LOG=saras=debug,saras_file_service=trace pnpm dev
 ```
+
+## Start-up timing
+
+`SARAS_PERF=1` prints start-up marks to stderr; `SARAS_PERF=<file>`
+appends them to a file instead (use this on Windows, where release builds
+have no console). Files and folders named on the command line are opened
+after the session is restored:
+
+```bash
+SARAS_PERF=1 target/release/saras ~/bench/test-10M.txt
+```
+
+The marks and the benchmark scripts in `scripts/bench/` are described in
+[PERFORMANCE.md](PERFORMANCE.md).
 
 ## Data location
 

@@ -34,6 +34,8 @@ pub struct AppState {
     pub secrets: saras_secrets::Secrets,
     /// Running AI requests.
     pub ai: crate::commands::ai::AiRequests,
+    /// Paths from the command line, handed to the front-end once.
+    startup: Mutex<Option<crate::startup::StartupPaths>>,
 }
 
 impl AppState {
@@ -54,6 +56,7 @@ impl AppState {
             ops: Mutex::new(HashMap::new()),
             secrets: saras_secrets::Secrets::new(),
             ai: Default::default(),
+            startup: Mutex::new(None),
         }
     }
 
@@ -125,6 +128,20 @@ impl AppState {
                     })
             })
             .collect()
+    }
+
+    pub fn set_startup(&self, paths: crate::startup::StartupPaths) {
+        *self.startup.lock().unwrap_or_else(|e| e.into_inner()) = Some(paths);
+    }
+
+    /// The command-line paths, the first time only (a reloaded page must
+    /// not reopen them).
+    pub fn take_startup(&self) -> crate::startup::StartupPaths {
+        self.startup
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .take()
+            .unwrap_or_default()
     }
 
     pub fn set_watcher(&self, root: PathBuf, watcher: WorkspaceWatcher) {

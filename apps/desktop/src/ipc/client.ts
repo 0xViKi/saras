@@ -18,6 +18,7 @@ import type {
   HashProgress,
   HashResult,
   Bootstrap,
+  PerfMark,
   DirEntry,
   FileIndex,
   FileInspection,
@@ -77,6 +78,7 @@ async function call<T>(cmd: string, args?: Record<string, unknown> | Uint8Array,
 
 export const ipc = {
   bootstrap: () => call<Bootstrap>("bootstrap"),
+  perfMark: (mark: PerfMark) => call<void>("perf_mark", { mark }),
 
   // Workspace
   openFolderDialog: () => call<WorkspaceInfo | null>("open_folder_dialog"),

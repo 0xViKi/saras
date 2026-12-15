@@ -13,6 +13,7 @@ TypeScript and CodeMirror 6.
 
 - Desktop shell (Tauri 2) with an activity bar, a resizable explorer sidebar,
   a tab bar, an editor and a status bar.
+- Open files and folders from the command line (`saras notes.md src/`).
 - Open a folder (native dialog, recent folders, or drag and drop). The file
   explorer has lazy loading, live refresh from a filesystem watcher, new
   file/folder, inline rename, delete to trash, drag to move, and copy path.
@@ -96,6 +97,29 @@ TypeScript and CodeMirror 6.
   - Mermaid blocks and linked diagram files drawn inside the Markdown
     preview.
 
+## Native app (in progress)
+
+`apps/native` is the native rebuild on GPUI ([ADR 0006](docs/adr/0006-native-gpui-app.md)),
+which opens files in about 0.1 s. It already has an editor with syntax
+highlighting, tabs, an explorer, encoding-preserving saves with conflict
+checks, a large-file viewer, session restore with hot exit, live settings,
+themes, find and replace, folder search, quick open and a command palette.
+See the [roadmap](docs/ROADMAP.md) for what's missing.
+
+| Key | Action |
+|---|---|
+| Ctrl+P | Go to file (type `:` and a number to go to a line) |
+| Ctrl+Shift+P or F1 | Command palette |
+| Ctrl+F / Ctrl+H | Find / replace in the file |
+| Ctrl+Shift+F | Search the folder |
+| Ctrl+G | Go to line |
+| Ctrl+, | Open settings |
+| Alt+Z | Toggle word wrap |
+| Ctrl+B | Show or hide the sidebar |
+| Ctrl+O, Ctrl+K Ctrl+O, Ctrl+N | Open file, open folder, new file |
+| Ctrl+S, Ctrl+Shift+S, Ctrl+W | Save, save as, close tab |
+| Ctrl+Tab, Ctrl+Shift+Tab | Next and previous tab |
+
 ## Quick start
 
 ```bash
@@ -114,6 +138,7 @@ pnpm dev
 
 ```
 apps/desktop/            Tauri app: React UI (src/) and Rust shell (src-tauri/)
+apps/native/             Native desktop app on GPUI (being built; see ADR 0006)
 crates/core/             Shared Rust types and errors
 crates/file-service/     Access control, encoding, atomic writes, file ops
 crates/persistence/      SQLite store: settings, recents, session, recovery
@@ -132,6 +157,8 @@ packages/themes/         Theme model, presets, validation and contrast checks
 packages/ui/             React UI primitives and design tokens
 packages/shared-types/   TypeScript IPC types generated from Rust (ts-rs)
 tests/e2e/               WebdriverIO and tauri-driver end-to-end tests
+scripts/bench/           Open-time and memory benchmarks against other editors
+prototypes/gpui-viewer/  Experiment: native GPUI viewer for large files (not built with the app)
 docs/                    Architecture, security, API, ADRs
 ```
 

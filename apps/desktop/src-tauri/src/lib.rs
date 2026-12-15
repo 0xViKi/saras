@@ -5,6 +5,8 @@
 mod commands;
 mod error;
 mod navigation;
+mod perf;
+mod startup;
 mod state;
 
 use state::AppState;
@@ -13,6 +15,7 @@ use tauri::{Emitter, Manager};
 pub use error::CommandError;
 
 pub fn run() {
+    perf::init();
     init_logging();
     tauri::Builder::default()
         .plugin(navigation::guard())
@@ -22,8 +25,19 @@ pub fn run() {
             let data_dir = app.path().app_data_dir()?;
             let state = AppState::open(&data_dir.join("saras.db"))?;
             tracing::info!(dir = %data_dir.display(), "application data directory");
+            // Paths named on the command line, granted like dialog choices.
+            let cwd = std::env::current_dir().unwrap_or_default();
+            let paths = startup::parse_args(std::env::args_os().skip(1), &cwd);
+            state.set_startup(startup::grant(&state, &paths));
             app.manage(state);
+            perf::mark(perf::PerfMark::Setup);
             Ok(())
+        })
+        .on_page_load(|_webview, payload| {
+            perf::mark(match payload.event() {
+                tauri::webview::PageLoadEvent::Started => perf::PerfMark::PageLoadStarted,
+                tauri::webview::PageLoadEvent::Finished => perf::PerfMark::PageLoadFinished,
+            });
         })
         .on_window_event(|window, event| {
             // Files dropped from the OS: the drop is the user's choice, so
@@ -38,6 +52,7 @@ pub fn run() {
         })
         .invoke_handler(tauri::generate_handler![
             commands::bootstrap,
+            perf::perf_mark,
             commands::workspace::open_folder_dialog,
             commands::workspace::open_recent_folder,
             commands::workspace::close_folder,

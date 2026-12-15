@@ -88,6 +88,183 @@ being applied, including starting the worker and loading Prettier for
 the first time. Later runs were not measured reliably and are not
 reported.
 
+### Start-up timing log
+
+`SARAS_PERF=1` writes one line per start-up mark to stderr;
+`SARAS_PERF=<file>` appends them to that file instead (Windows release
+builds have no console). The log is off by default. A line looks like
+this:
+
+```text
+saras-perf pid=2725 mark=files-painted ms=1375.2
+```
+
+`ms` counts from the start of `main`. That excludes the time the OS
+spends loading the executable and its libraries, so external timing (see
+below) gives larger numbers. The marks, in order:
+
+| Mark | Meaning |
+|---|---|
+| `main` | `main` entered (always 0) |
+| `setup` | Native set-up done: database open, command-line paths granted |
+| `page-load-started` | The webview started loading the UI |
+| `page-load-finished` | The UI's HTML and scripts finished loading |
+| `bootstrap` | The UI's code is running and asked for its start-up data |
+| `first-paint` | The first UI frame was painted |
+| `ready` | Session restored and command-line paths opened; the window accepts input |
+| `files-painted` | Files named on the command line are open and their text painted (only when files were given) |
+
+The log holds only the process id, mark names and times; no paths,
+file names or contents (see [SECURITY.md](SECURITY.md)).
+
+One run of the debug build under Xvfb, opening a 1 MB file:
+
+| main | setup | page-load-started | page-load-finished | bootstrap | first-paint | ready | files-painted |
+|---|---|---|---|---|---|---|---|
+| 0 | 147 | 731 | 852 | 1029 | 1167 | 1326 | 1375 ms |
+
+The 580 ms between `setup` and `page-load-started` is the webview
+starting. In a debug build the UI is served unminified.
+
+### Comparing with other editors
+
+`scripts/bench/` holds the tools (see its README):
+
+- `make-files.py` or `make-files.ps1` write test files from 1 KB to 1 GB.
+- `bench.sh` (Linux, X11) and `bench.ps1` (Windows) start each editor with
+  a file. Each one times how long a visible window titled with the file
+  name takes to appear, adds Saras's own `files-painted` time when present,
+  and sums the memory of the editor's processes. It prints a Markdown
+  table of medians.
+
+The scripts only measure and stop processes they started themselves,
+tracked by PID. They never stop anything by name or window title.
+
+A first check with `bench.sh` in the development container: debug Saras
+against Mousepad 0.6 (a GTK text editor), Xvfb, warm cache, 5 runs after
+1 warm-up, memory as PSS after 2 s. This is not a release-build
+comparison; it shows that the method works and roughly where Saras
+stands:
+
+| Editor | File | Open (median) | Range | Saras `files-painted` | Memory |
+|---|---|---|---|---|---|
+| Saras (debug) | 1 KB | 1268 ms | 658–1298 ms | 1269 ms | 287 MB |
+| Mousepad | 1 KB | 193 ms | 183–216 ms | – | 68 MB |
+| Saras (debug) | 10 MB | 1651 ms | 1280–1742 ms | 1651 ms | 324 MB |
+| Mousepad | 10 MB | 463 ms | 433–479 ms | – | 113 MB |
+| Saras (debug) | 100 MB | 1604 ms | 1089–1652 ms | 1603 ms | 327 MB |
+| Mousepad | 100 MB | 2789 ms | 2732–2844 ms | – | 470 MB |
+
+Release build, same setup (5 runs after 1 warm-up, memory PSS after 2 s):
+
+| Editor | File | Open (median) | Range | Saras `files-painted` | Memory |
+|---|---|---|---|---|---|
+| Saras (release) | 1 KB | 1126 ms | 998–1136 ms | 1131 ms | 263 MB |
+| Mousepad | 1 KB | 196 ms | 179–205 ms | – | 68 MB |
+| Saras (release) | 10 MB | 1278 ms | 1099–1306 ms | 1296 ms | 299 MB |
+| Mousepad | 10 MB | 438 ms | 437–458 ms | – | 114 MB |
+| Saras (release) | 100 MB | 1253 ms | 1250–1285 ms | 1260 ms | 309 MB |
+| Mousepad | 100 MB | 2721 ms | 2702–2749 ms | – | 471 MB |
+
+Release start-up marks, 1 KB file, 3 runs: `setup` 103–115, `page-load-started`
+679–690, `page-load-finished` 713–720, `bootstrap` 845–851, `first-paint`
+961–967, `ready` 1057–1062, `files-painted` 1090–1095 ms. About 575 ms
+(`setup` to `page-load-started`) is WebKitGTK starting its web process
+under software rendering; the release build barely changes it.
+
+As expected for a webview application, Saras starts more slowly and uses
+more memory than a native GTK editor for small files. From 100 MB it is
+faster and smaller, because large-file mode (above 32 MiB) pages the file
+instead of loading it. Real hardware with GPU compositing, and Windows,
+are still to be measured.
+
+### Native prototype (GPUI)
+
+`prototypes/gpui-viewer` is a read-only native viewer: GPUI 0.3 for the
+window and drawing, and the unchanged `saras-large-file` crate for the
+file. It was benchmarked with `scripts/bench/bench.sh` against the
+release build of Saras and against Mousepad. Same container: Xvfb, no
+GPU (Mesa software rendering), warm cache, 5 runs after 1 warm-up (3 runs
+for 1 GB), memory as PSS after 2 s.
+
+| File | GPUI prototype | Saras (release) | Mousepad |
+|---|---|---|---|
+| 1 KB | **88 ms**, 125 MB | 1158 ms, 259 MB | 186 ms, 69 MB |
+| 10 MB | **106 ms**, 126 MB | 1338 ms, 297 MB | 434 ms, 116 MB |
+| 100 MB | **104 ms**, 127 MB | 1330 ms, 307 MB | 2575 ms, 473 MB |
+| 1 GB | **98 ms**, 127 MB | 1047 ms, 269 MB | not run |
+
+Prototype start-up marks (1 KB file, 3 warm runs): `app-ready` 11–24 ms,
+`window-open` 86–119 ms, `files-painted` 93–125 ms. Open time doesn't
+depend on file size, because only the visible lines are read; the line
+index finishes in the background. On the first run after the build,
+creating the OpenGL context in Mesa's software renderer took about 700 ms.
+Later runs were fast.
+
+Notes on these numbers:
+
+- They come from software rendering, not a GPU. On real hardware all three
+  editors should start faster, and the prototype's memory moves partly
+  into the GPU driver. Some of its 125 MB is likely Mesa's software
+  renderer, so the memory comparison with Mousepad isn't settled until
+  it's measured on real hardware.
+- The prototype is a viewer only. It has no editing, syntax highlighting,
+  tabs, explorer or settings, and a full editor would start somewhat
+  later. Even so, it's 10× faster than the current Saras: the web engine
+  alone takes longer to start than the whole prototype.
+- Windows has not been tried.
+
+### Native app (GPUI), first milestone
+
+`apps/native` is the native rebuild (ADR 0006). Its first milestone (N1) has
+an editor with syntax highlighting, tabs, an explorer and a status bar, and
+opens files over 32 MiB in the large-file viewer. It was benchmarked with
+`scripts/bench/bench.sh` in the same container and run as the table above:
+Xvfb, Mesa software rendering, warm cache, 5 runs after 1 warm-up, memory
+as PSS after 2 s.
+
+| File | Native (N1) | Saras (Tauri, release) | Mousepad |
+|---|---|---|---|
+| 1 KB | **93 ms**, 142 MB | 1078 ms, 408 MB | 154 ms, 69 MB |
+| 10 MB (190K lines, in the editor) | **134 ms**, 188 MB | 1223 ms, 466 MB | 366 ms, 116 MB |
+| 100 MB (large-file viewer) | **91 ms**, 139 MB | 1199 ms, 457 MB | 2489 ms, 474 MB |
+
+- "Open ms" is when the window shows the file name. The native app's own
+  `files-painted` mark was 100 ms, 244 ms and 95 ms: for the 10 MB file the
+  editor needs another 110 ms to build its buffer and first frame.
+- Typing 20 characters at the end of the 10 MB file used 450 ms of CPU,
+  against 340 ms for a 1 KB file (software rendering in both cases). The
+  dirty check compares lengths first and hashes the buffer only when they
+  match.
+- The Tauri memory figures are higher here than in the prototype table:
+  this run measured all of its processes 2 s after the window appeared,
+  while the web view was still busy.
+- Memory is again measured under software rendering, so it is not settled
+  against Mousepad.
+
+### Native app, second milestone (N2)
+
+N2 added settings, session restore, hot exit, search, quick open and the
+command palette. The same benchmark as N1 (same container, no window
+manager, warm cache, 5 runs, PSS after 2 s, its own empty
+`SARAS_NATIVE_HOME`):
+
+| File | N2 | N1 |
+|---|---|---|
+| 1 KB | 90 ms, 143 MB | 93 ms, 142 MB |
+| 10 MB | 131 ms, 176 MB | 134 ms, 188 MB |
+| 100 MB | 92 ms, 142 MB | 91 ms, 139 MB |
+
+- Reading `settings.json` and opening `state.db` happen before the window
+  opens; `app-ready` stayed at 8–20 ms.
+- A restored session reads only the active tab; the other tabs are read
+  when first shown. Restoring 200 tabs moved `first-paint` from about
+  90 ms to 107–118 ms, most of it drawing the tab bar.
+- Folder search over the small test folder took 1–2 ms; it hasn't been
+  measured on a large repository yet.
+- Unsaved text is backed up 1.5 s after typing pauses, on a background
+  thread, so the copy doesn't block typing.
+
 ### Diagrams (Phase 4)
 
 Debug app in the real webview, single runs, wall clock over WebDriver
@@ -151,8 +328,9 @@ measured.
 
 ## Not measured yet
 
-Typing latency, open/save time by file size in the standard editor,
-memory use with many tabs and groups, quick-open indexing time on large
+Release-build start-up and open times (the tools are in
+`scripts/bench/`), typing latency, save time by file size in the standard
+editor, memory use with many tabs and groups, quick-open indexing time on large
 repositories, completion and language-server latency, terminal
 throughput, Git status time on large repositories, and anything on
 Windows or in a release build of the app.
