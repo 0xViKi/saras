@@ -16,7 +16,7 @@ members = [
     "apps/desktop/src-tauri",
 ]
 # Experiments with their own toolchain and dependencies.
-exclude = ["prototypes"]
+exclude = ["prototypes", "apps/native"]
 
 [workspace.package]
 version = "0.1.0"

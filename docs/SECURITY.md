@@ -262,6 +262,26 @@ chat history contains what was sent, including attached context, and can
 be deleted from the History view. API keys are never stored there: they
 are in the OS credential store (see [AI providers](#ai-providers)).
 
+## Native app (`apps/native`)
+
+The native GPUI app (ADR 0006) has no webview and no IPC, so there is no
+untrusted UI layer to guard against. It reads and writes files through the
+same `saras-file-service` code as the Tauri app, and touches only paths the
+user picked in a dialog, clicked in the explorer or passed on the command
+line.
+
+- Saves are atomic and check the on-disk stamp. A file that changed since
+  it was read is overwritten only after the user chooses Overwrite.
+- Closing a tab or the window with unsaved changes always asks: Save,
+  Don't Save or Cancel. Nothing is discarded without that answer.
+- A file decoded with replacement characters, or one the user can't write,
+  opens read-only, and saving it back to the same path is refused.
+- Files over 32 MiB open in a read-only viewer.
+- Opening a file never runs anything. The native app has no terminal, Git,
+  language servers or AI yet.
+- The `SARAS_PERF` log has the same format and rules as the Tauri app's:
+  timings only, never paths or contents.
+
 ## Reporting a vulnerability
 
 Please report security issues privately via GitHub's

@@ -12,6 +12,38 @@
 | 5 | Web app (Axum + PostgreSQL) and real-time collaboration | Planned |
 | 6 | Hardening: plugin permissions, packaging, auto-update, accessibility and security review | Planned |
 
+## Native rebuild (ADR 0006)
+
+The desktop app is being rebuilt as a native GPUI program in `apps/native`.
+The Tauri app stays as it is until the native app reaches parity.
+
+| Step | Scope | Status |
+|---|---|---|
+| N1 | Core editor: open/edit/save with encodings, line endings and conflict checks; tabs; explorer; status bar; unsaved-changes prompts; large-file viewer; command-line open; `SARAS_PERF` | **Done** (Linux tested) |
+| N2 | Session restore and hot exit, settings, find and replace, workspace search, command palette, quick open, themes | Planned |
+| N3 | Terminal, Git, language servers | Planned |
+| N4 | AI assistant (existing `saras-ai` and `saras-secrets` crates) | Planned |
+| N5 | Markdown preview, Mermaid and Excalidraw in a webview started only when needed | Planned |
+| N6 | Parity check, Windows testing, packaging; retire the Tauri desktop app | Planned |
+
+### Known limitations of N1
+
+- No session restore, hot exit, settings, find/replace, command palette,
+  split views, Vim/Emacs keymaps, terminal, Git, LSP or AI yet.
+- The explorer can open files and expand folders, but it can't create,
+  rename or delete, and it doesn't watch for changes.
+- The large-file viewer (over 32 MiB) is read-only. The Tauri app can edit
+  large files.
+- Binary files are refused; there is no hex viewer.
+- On Linux, Open, Open Folder and Save As need the XDG desktop portal. Without
+  it, the status bar shows the error.
+- A changed file on disk is noticed only when you save, not when it
+  changes.
+- The built-in prompt dialog doesn't wrap text, so prompt messages are kept
+  short.
+- Tested on Linux (X11, software rendering) only. Windows and Wayland are
+  untested.
+
 ## Known limitations of Phase 4
 
 - **Windows is still untested**, including the Windows Credential

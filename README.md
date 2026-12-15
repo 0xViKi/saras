@@ -115,6 +115,7 @@ pnpm dev
 
 ```
 apps/desktop/            Tauri app: React UI (src/) and Rust shell (src-tauri/)
+apps/native/             Native desktop app on GPUI (being built; see ADR 0006)
 crates/core/             Shared Rust types and errors
 crates/file-service/     Access control, encoding, atomic writes, file ops
 crates/persistence/      SQLite store: settings, recents, session, recovery

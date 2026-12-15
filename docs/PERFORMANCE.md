@@ -214,6 +214,34 @@ Notes on these numbers:
   alone takes longer to start than the whole prototype.
 - Windows has not been tried.
 
+### Native app (GPUI), first milestone
+
+`apps/native` is the native rebuild (ADR 0006). Its first milestone (N1) has
+an editor with syntax highlighting, tabs, an explorer and a status bar, and
+opens files over 32 MiB in the large-file viewer. It was benchmarked with
+`scripts/bench/bench.sh` in the same container and run as the table above:
+Xvfb, Mesa software rendering, warm cache, 5 runs after 1 warm-up, memory
+as PSS after 2 s.
+
+| File | Native (N1) | Saras (Tauri, release) | Mousepad |
+|---|---|---|---|
+| 1 KB | **93 ms**, 142 MB | 1078 ms, 408 MB | 154 ms, 69 MB |
+| 10 MB (190K lines, in the editor) | **134 ms**, 188 MB | 1223 ms, 466 MB | 366 ms, 116 MB |
+| 100 MB (large-file viewer) | **91 ms**, 139 MB | 1199 ms, 457 MB | 2489 ms, 474 MB |
+
+- "Open ms" is when the window shows the file name. The native app's own
+  `files-painted` mark was 100 ms, 244 ms and 95 ms: for the 10 MB file the
+  editor needs another 110 ms to build its buffer and first frame.
+- Typing 20 characters at the end of the 10 MB file used 450 ms of CPU,
+  against 340 ms for a 1 KB file (software rendering in both cases). The
+  dirty check compares lengths first and hashes the buffer only when they
+  match.
+- The Tauri memory figures are higher here than in the prototype table:
+  this run measured all of its processes 2 s after the window appeared,
+  while the web view was still busy.
+- Memory is again measured under software rendering, so it is not settled
+  against Mousepad.
+
 ### Diagrams (Phase 4)
 
 Debug app in the real webview, single runs, wall clock over WebDriver
