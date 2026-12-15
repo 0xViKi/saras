@@ -46,8 +46,8 @@ whatever their size, up to 1 GB.
   needed: the app only touches paths that the user picked or passed on the
   command line.
 - Features that depend on web libraries (Mermaid, Excalidraw, Markdown
-  preview) need a different approach. The plan is an on-demand webview
-  that is only started when such a document is opened (roadmap N5).
+  preview) need a different approach. ADR 0007 replaces the first plan
+  (an on-demand webview) with native diagrams.
 - GPUI is young (0.x), and gpui-kit pins one exact GPUI version.
   Upgrades will need work.
 - On Linux, GPUI's file dialogs go through the XDG desktop portal. Without

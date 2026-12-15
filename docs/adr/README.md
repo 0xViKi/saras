@@ -12,3 +12,5 @@ supersedes an earlier one.
 | [0004](0004-sqlite-for-local-state.md) | SQLite for settings, session and hot exit | Accepted |
 | [0005](0005-generated-ipc-types.md) | IPC types generated from Rust with ts-rs | Accepted |
 | [0006](0006-native-gpui-app.md) | Rebuild the desktop app natively on GPUI | Accepted |
+| [0007](0007-native-diagrams.md) | Native diagrams instead of Mermaid.js and Excalidraw | Accepted |
+| [0008](0008-sharing-and-sync.md) | Shared notes on the web with live collaboration | Accepted |

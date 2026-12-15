@@ -24,7 +24,7 @@ the style of CherryTree. Concretely:
 | 2 | Editor: CodeMirror setup, languages, editor options, completion and snippets, navigation, find and workspace search/replace, editor groups and vertical tabs, VS Code / Vim / Emacs keymaps, keybinding editor, workspace settings | **Done** (Linux tested) |
 | 3 | Performance and developer tools: large-file mode, hex view and encoding inspector, integrated terminal, Git, language servers (LSP) and Problems panel, formatting and minification, developer utilities, Markdown preview, file comparison | **Done** (Linux tested) |
 | 4 | AI assistant (OpenAI, Anthropic, Gemini, Ollama, OpenAI-compatible; keys in the OS credential store; context sharing; reviewed, revertible changes), Mermaid previews and export, Excalidraw whiteboards, diagram templates, Mermaid to whiteboard, diagrams in Markdown | **Done** (Linux tested) |
-| 5 | Web app (Axum + PostgreSQL) and real-time collaboration | Planned |
+| 5 | Replaced by the sharing phases S1–S4 below (ADR 0008) | Replaced |
 | 6 | Hardening: plugin permissions, packaging, auto-update, accessibility and security review | Planned |
 
 ## Native rebuild (ADR 0006)
@@ -38,8 +38,17 @@ The Tauri app stays as it is until the native app reaches parity.
 | N2 | Session restore and hot exit (with crash backups), settings file applied live, light/dark/system theme, find and replace in a file, folder search, command palette, quick open with recent files, go to line | **Done** (Linux tested) |
 | N3 | Terminal, Git, language servers | Planned |
 | N4 | AI assistant (existing `saras-ai` and `saras-secrets` crates) | Planned |
-| N5 | Markdown preview, Mermaid and Excalidraw in a webview started only when needed | Planned |
-| N6 | Parity check, Windows testing, packaging; retire the Tauri desktop app | Planned |
+| N5 | Native Markdown preview, native Mermaid subset (flowchart, sequence) and native whiteboard, from shared Rust crates (ADR 0007) | Planned |
+| N6 | Parity check, Windows testing, packaging; remove the Tauri desktop shell (the React packages stay for the web client) | Planned |
+
+## Sharing and sync (ADR 0008)
+
+| Step | Scope | Status |
+|---|---|---|
+| S1 | Sync server (Axum, PostgreSQL, Docker): owner accounts and owner keys, shared folders, `yrs` CRDT sync, note history with restore | Planned |
+| S2 | Links: one note or a selected set, edit or view, PIN or password, expiry, stop, many links per note, bulk make/change/stop | Planned |
+| S3 | Web client from the existing React and CodeMirror code: live editing, guest names and cursors, diagrams and whiteboards through WebAssembly | Planned |
+| S4 | GPUI desktop sync client: mark a folder as shared, background sync, live collaboration in the editor, link management | Planned |
 
 ### Known limitations of N2
 
